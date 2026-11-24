@@ -28,8 +28,8 @@ reclamo). Se conectan por el `id` del mapa y sus eventos, y cada uno sirve solo.
   `/solid/coach` (`<Coach>`). BDUI: `Causes`, `Evidence`, `Coach` (`linkSource` entra en
   `URL_PROPS`). CSS: `causes.css`, `evidence.css`, `coach.css` (también en `nx32-elements.css`).
 - Galería: «Análisis de causas» (`#/causes`), los tres juntos contra una API de mentira.
-- Peso: `causes.js` 12,9 KB (+ 1,2 KB la espina), `evidence.js` 8 KB (+ ~0,8 KB la búsqueda de
-  registros), `coach.js` 5,3 KB; CSS 2,1 + 1,5 + 1 KB.
+- Peso: `causes.js` 13,1 KB (+ 1,2 KB la espina), `evidence.js` 8 KB (+ ~0,8 KB la búsqueda de
+  registros), `coach.js` 5,3 KB; CSS 2,2 + 1,5 + 1 KB.
 
 ## 0.31.2 — 2026-11-10
 

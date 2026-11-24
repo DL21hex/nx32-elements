@@ -54,7 +54,7 @@ página HTML plana, en SolidJS (con SSR) o pintados desde un JSON que manda el b
 | `<nx-recurrence>` + núcleo (ESM); el intérprete de frases y los controles se cargan aparte | ≈ 9,4 KB |
 | `<nx-jobs>` + núcleo (ESM); el panel se carga aparte | ≈ 9,2 KB |
 | `<nx-tasks>` + lector de fechas + núcleo (ESM); la lista del `@` y el dictado se cargan aparte | ≈ 14,0 KB |
-| `<nx-causes>` + núcleo (ESM); la espina de pescado y la confirmación se cargan aparte | ≈ 12,9 KB |
+| `<nx-causes>` + núcleo (ESM); la espina de pescado y la confirmación se cargan aparte | ≈ 13,1 KB |
 | `<nx-evidence>` + núcleo (ESM); la búsqueda de registros, `<nx-handoff>` y la confirmación se cargan aparte | ≈ 8 KB |
 | `<nx-coach>` + núcleo (ESM) | ≈ 5,3 KB |
 | `<nx-field>` + núcleo (ESM) | ≈ 3,9 KB |

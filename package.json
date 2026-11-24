@@ -375,6 +375,21 @@
       "import": "./dist/tasks.js",
       "default": "./dist/tasks.js"
     },
+    "./causes": {
+      "types": "./dist/types/components/causes/index.d.ts",
+      "import": "./dist/causes.js",
+      "default": "./dist/causes.js"
+    },
+    "./evidence": {
+      "types": "./dist/types/components/evidence/index.d.ts",
+      "import": "./dist/evidence.js",
+      "default": "./dist/evidence.js"
+    },
+    "./coach": {
+      "types": "./dist/types/components/coach/index.d.ts",
+      "import": "./dist/coach.js",
+      "default": "./dist/coach.js"
+    },
     "./icons": {
       "types": "./dist/types/icons/index.d.ts",
       "import": "./dist/icons.js",

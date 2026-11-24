@@ -110,6 +110,12 @@ import type { NxJobs } from "../components/jobs/jobs";
 import type { Job, JobEvent, JobResult, JobSpec, JobStatus, JobsErrorDetail, JobsLabels } from "../components/jobs/types";
 import type { NxTasks } from "../components/tasks/tasks";
 import type { TaskItem, TaskLink, TaskRequest, TasksCommitDetail, TasksLabels, TasksOpenDetail, TasksOptionsDetail, TasksUndoDetail } from "../components/tasks/types";
+import type { NxCauses } from "../components/causes/causes";
+import type { CausesChangeDetail, CausesData, CausesErrorDetail, CausesEvidenceDetail, CausesLabels, CausesOpDetail, CausesSelectDetail, CausesView, CausesViewDetail } from "../components/causes/types";
+import type { NxEvidence } from "../components/evidence/evidence";
+import type { EvidenceChangeDetail, EvidenceErrorDetail, EvidenceFileDetail, EvidenceItem, EvidenceLabels, EvidenceOpenDetail } from "../components/evidence/types";
+import type { NxCoach } from "../components/coach/coach";
+import type { CoachErrorDetail, CoachLabels, CoachRequestDetail, CoachUseDetail } from "../components/coach/types";
 import type { NxBoard } from "../components/board/board";
 import type { NxBoardPanel } from "../components/board/panel";
 import type { BoardChangeDetail, BoardDimension, BoardFilters, BoardLabels } from "../components/board/types";
@@ -156,6 +162,8 @@ declare module "solid-js" {
       anchors: string[] | undefined;
       refPatterns: string[] | undefined;
       comments: ThreadComment[] | undefined;
+      /** `<nx-causes>`: el mapa de causas. */
+      causes: CausesData | undefined;
       initial: Record<string, unknown> | null | undefined;
       resources: PlannerResource[] | undefined;
       bookings: PlannerBooking[] | undefined;
@@ -191,7 +199,7 @@ declare module "solid-js" {
       outputs: WhatIfMetric[] | undefined;
       inputs: WhatIfInput[] | undefined;
       me: PresenceUser | ChecklistPerson | null | undefined;
-      items: MenuItem[] | CommandItem[] | InboxItem[] | ScanItem[] | AwardItem[] | AccountItem[] | LauncherItem[] | ChecklistSummaryItem[] | FieldItem[] | BreadcrumbItem[] | TimelineItem[] | TrackerItem[] | StatItem[] | BarItem[] | PartItem[] | AlertItem[] | InsightItem[] | ActionItem[] | FlowItem[] | LaneItem[] | TaskItem[] | EntryItem[] | DocumentItem[] | null | undefined;
+      items: MenuItem[] | CommandItem[] | InboxItem[] | ScanItem[] | AwardItem[] | AccountItem[] | LauncherItem[] | ChecklistSummaryItem[] | FieldItem[] | BreadcrumbItem[] | TimelineItem[] | TrackerItem[] | StatItem[] | BarItem[] | PartItem[] | AlertItem[] | InsightItem[] | ActionItem[] | FlowItem[] | LaneItem[] | TaskItem[] | EntryItem[] | DocumentItem[] | EvidenceItem[] | null | undefined;
       tabs: TabItem[] | null | undefined;
       /** `<nx-page-header>`: las cifras y los enlaces bajo el título. */
       kpis: PageHeaderKpi[] | null | undefined;
@@ -203,7 +211,7 @@ declare module "solid-js" {
       contacts: OrgContact[] | null | undefined;
       metrics: OrgMetric[] | null | undefined;
       errors: Record<string, string> | null | undefined;
-      labels: Partial<SidemenuLabels> | Partial<ButtonLabels> | Partial<SelectLabels> | Partial<AiLabels> | Partial<CaptureLabels> | Partial<GridLabels> | Partial<DialogLabels> | Partial<AgentLabels> | Partial<CommandLabels> | Partial<ExplainLabels> | Partial<InboxLabels> | Partial<SurveyLabels> | Partial<NumberLabels> | Partial<KanbanLabels> | Partial<HistoryLabels> | Partial<DateRangeLabels> | Partial<PasteFillLabels> | Partial<PresenceLabels> | Partial<WhatIfLabels> | Partial<TrendLabels> | Partial<ScanLabels> | Partial<SyncLabels> | Partial<ImportLabels> | Partial<KeytipsLabels> | Partial<GuardLabels> | Partial<HandoffLabels & HandoffPhoneLabels> | Partial<AwardLabels> | Partial<AccountLabels> | Partial<LauncherLabels> | Partial<CardsLabels> | Partial<PrintLabels> | Partial<SignatureLabels> | Partial<PlannerLabels> | Partial<ReviewLabels> | Partial<VoiceLabels> | Partial<ThreadLabels> | Partial<ChecklistLabels> | Partial<RecurrenceLabels> | Partial<JobsLabels> | Partial<FieldsLabels> | Partial<TabsLabels> | Partial<BreadcrumbLabels> | Partial<OrgLabels> | Partial<FieldLabels> | Partial<FormLabels> | Partial<TimelineLabels> | Partial<IntentLabels> | Partial<TrackerLabels> | Partial<StatsLabels> | Partial<BoardLabels> | Partial<BarsLabels> | Partial<HeatmapLabels> | Partial<PartsLabels> | Partial<PhasesLabels> | Partial<FlowLabels> | Partial<LanesLabels> | Partial<AlertsLabels> | Partial<InsightsLabels> | Partial<ActionsLabels> | Partial<PageHeaderLabels> | Partial<TasksLabels> | Partial<OtpLabels> | Partial<PasswordLabels> | Partial<EntriesLabels> | Partial<DocumentsLabels> | Partial<DateLabels> | undefined;
+      labels: Partial<SidemenuLabels> | Partial<ButtonLabels> | Partial<SelectLabels> | Partial<AiLabels> | Partial<CaptureLabels> | Partial<GridLabels> | Partial<DialogLabels> | Partial<AgentLabels> | Partial<CommandLabels> | Partial<ExplainLabels> | Partial<InboxLabels> | Partial<SurveyLabels> | Partial<NumberLabels> | Partial<KanbanLabels> | Partial<HistoryLabels> | Partial<DateRangeLabels> | Partial<PasteFillLabels> | Partial<PresenceLabels> | Partial<WhatIfLabels> | Partial<TrendLabels> | Partial<ScanLabels> | Partial<SyncLabels> | Partial<ImportLabels> | Partial<KeytipsLabels> | Partial<GuardLabels> | Partial<HandoffLabels & HandoffPhoneLabels> | Partial<AwardLabels> | Partial<AccountLabels> | Partial<LauncherLabels> | Partial<CardsLabels> | Partial<PrintLabels> | Partial<SignatureLabels> | Partial<PlannerLabels> | Partial<ReviewLabels> | Partial<VoiceLabels> | Partial<ThreadLabels> | Partial<ChecklistLabels> | Partial<RecurrenceLabels> | Partial<JobsLabels> | Partial<FieldsLabels> | Partial<TabsLabels> | Partial<BreadcrumbLabels> | Partial<OrgLabels> | Partial<FieldLabels> | Partial<FormLabels> | Partial<TimelineLabels> | Partial<IntentLabels> | Partial<TrackerLabels> | Partial<StatsLabels> | Partial<BoardLabels> | Partial<BarsLabels> | Partial<HeatmapLabels> | Partial<PartsLabels> | Partial<PhasesLabels> | Partial<FlowLabels> | Partial<LanesLabels> | Partial<AlertsLabels> | Partial<InsightsLabels> | Partial<ActionsLabels> | Partial<PageHeaderLabels> | Partial<TasksLabels> | Partial<OtpLabels> | Partial<PasswordLabels> | Partial<EntriesLabels> | Partial<DocumentsLabels> | Partial<DateLabels> | Partial<CausesLabels> | Partial<EvidenceLabels> | Partial<CoachLabels> | undefined;
       /** `<nx-doc-capture>` y `<nx-entries>` (el formulario del panel). */
       schema: CaptureSchemaItem[] | EntriesSchema | null | undefined;
       /** `<nx-password>`: lo que no puede llevar. */
@@ -294,7 +302,12 @@ declare module "solid-js" {
       empty: string | undefined;
       highlight: string | undefined;
       rebase: "false" | undefined;
-      view: PlannerView | OrgView | undefined;
+      view: PlannerView | OrgView | CausesView | undefined;
+      "max-depth": string | undefined;
+      "link-source": string | undefined;
+      subject: string | undefined;
+      /** `<nx-coach>`: `"false"` no pide al enfocar. */
+      auto: "false" | undefined;
       me: string | undefined;
       metric: string | undefined;
       date: string | undefined;
@@ -535,6 +548,19 @@ declare module "solid-js" {
       "nx-checklist-complete": CustomEvent<ChecklistCompleteDetail>;
       "nx-checklist-open": CustomEvent<ChecklistOpenDetail>;
       "nx-checklist-error": CustomEvent<ChecklistErrorDetail>;
+      "nx-causes-select": CustomEvent<CausesSelectDetail>;
+      "nx-causes-op": CustomEvent<CausesOpDetail>;
+      "nx-causes-change": CustomEvent<CausesChangeDetail>;
+      "nx-causes-evidence": CustomEvent<CausesEvidenceDetail>;
+      "nx-causes-error": CustomEvent<CausesErrorDetail>;
+      "nx-causes-view": CustomEvent<CausesViewDetail>;
+      "nx-evidence-file": CustomEvent<EvidenceFileDetail>;
+      "nx-evidence-change": CustomEvent<EvidenceChangeDetail>;
+      "nx-evidence-error": CustomEvent<EvidenceErrorDetail>;
+      "nx-evidence-open": CustomEvent<EvidenceOpenDetail>;
+      "nx-coach-request": CustomEvent<CoachRequestDetail>;
+      "nx-coach-use": CustomEvent<CoachUseDetail>;
+      "nx-coach-error": CustomEvent<CoachErrorDetail>;
       "nx-thread-post": CustomEvent<ThreadPostDetail>;
       "nx-thread-change": CustomEvent<{ comments: ThreadComment[] }>;
       "nx-thread-mention": CustomEvent<ThreadMentionDetail>;
@@ -705,6 +731,9 @@ declare module "solid-js" {
       "nx-jobs": HTMLAttributes<NxJobs>;
       "nx-recurrence": HTMLAttributes<NxRecurrence>;
       "nx-checklist": HTMLAttributes<NxChecklist>;
+      "nx-causes": HTMLAttributes<NxCauses>;
+      "nx-evidence": HTMLAttributes<NxEvidence>;
+      "nx-coach": HTMLAttributes<NxCoach>;
       "nx-thread": HTMLAttributes<NxThread>;
       "nx-voice": HTMLAttributes<NxVoice>;
       "nx-review": HTMLAttributes<NxReview>;

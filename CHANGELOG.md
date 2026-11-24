@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.32.0 — sin publicar
+## 0.32.0 — 2026-11-24
 
 Tres elementos nuevos para el análisis de causa (una no conformidad, una falla, un accidente, un
 reclamo). Se conectan por el `id` del mapa y sus eventos, y cada uno sirve solo.

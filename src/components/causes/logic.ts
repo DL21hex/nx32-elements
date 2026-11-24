@@ -330,7 +330,7 @@ export interface CauseDraftSpot {
 }
 
 /** Medidas del árbol (px). La tarjeta de un nodo tiene alto fijo: el texto largo se recorta y se ve entero al enfocarla. */
-export const TREE = { pad: 8, problemW: 200, problemH: 132, catW: 184, catH: 76, nodeW: 228, nodeH: 112, gapX: 52, gapY: 16 } as const;
+export const TREE = { pad: 8, problemW: 200, problemH: 132, catW: 184, catH: 76, nodeW: 228, nodeH: 116, gapX: 52, gapY: 16 } as const;
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 /** Una curva de la derecha de `a` a la izquierda de `b`. */

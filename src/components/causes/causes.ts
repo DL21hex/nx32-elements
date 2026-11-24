@@ -114,7 +114,7 @@ const G = {
 type Pending = { op: CausesOp; temp?: string; key: string };
 type Draft = CauseDraftSpot & { question: string; answer: string };
 type Edit = { id: string; question: string; answer: string };
-type Drag = { id: string; card: HTMLElement; pid: number; x0: number; y0: number; on: boolean; touch: boolean; timer: number; ghost?: HTMLElement; dx: number; dy: number; over?: HTMLElement; ok?: boolean; target?: string };
+type Drag = { id: string; card: HTMLElement; pid: number; x0: number; y0: number; x: number; y: number; on: boolean; touch: boolean; timer: number; raf: number; ghost?: HTMLElement; dx: number; dy: number; over?: HTMLElement; ok?: boolean; target?: string };
 /** Qué tenía el foco antes de repintar, para devolverlo. */
 type Focus = { key: string; part: string; start?: number | null; end?: number | null };
 
@@ -122,6 +122,8 @@ let uid = 0;
 const fill = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in o ? String(o[k]) : m));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const short = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+/** Arrastrando cerca de un borde del lienzo, cuánto se desplaza por cuadro (px; negativo hacia atrás). */
+const edge = (p: number, lo: number, hi: number, zone = 48, max = 16) => (hi <= lo ? 0 : p < lo + zone ? -Math.ceil(((lo + zone - p) / zone) * max) : p > hi - zone ? Math.ceil(((p - (hi - zone)) / zone) * max) : 0);
 
 export class NxCauses extends Base {
   static observedAttributes = ["causes", "endpoint", "view", "readonly", "disabled", "max-depth", "locale", "labels"];
@@ -593,7 +595,9 @@ export class NxCauses extends Base {
       card.append(input, h("div", { class: "nx-causes__acts" }, h("button", { type: "button", class: "nx-causes__btn is-primary", "data-a": "dismiss-ok", disabled: !this.#dismissing.reason.trim() }, L.dismiss), h("button", { type: "button", class: "nx-causes__btn", "data-a": "dismiss-cancel" }, L.cancel)));
       card.classList.add("is-editing");
     } else if (can) {
-      card.append(h("div", { class: "nx-causes__acts" }, this.#btn("open", roots.length ? L.addWhy : L.openBranch, G.plus, {}, active), roots.length ? null : this.#btn("dismiss", L.dismiss, G.ban, {}, active)));
+      // «Descartar» va solo con su ícono (y su nombre para el lector): en una fila con «Abrir rama».
+      const dismiss = roots.length ? null : h("button", { type: "button", class: "nx-causes__btn is-icon", "data-a": "dismiss", "aria-label": L.dismiss, title: L.dismiss, tabindex: active ? null : "-1" }, glyph(G.ban));
+      card.append(h("div", { class: "nx-causes__acts" }, this.#btn("open", roots.length ? L.addWhy : L.openBranch, G.plus, {}, active), dismiss));
     }
     const err = this.#errors.get(key);
     if (err) card.append(h("p", { class: "nx-causes__error", role: "alert" }, err));
@@ -1047,7 +1051,7 @@ export class NxCauses extends Base {
     if (e.button !== 0 || !card || !key?.startsWith("n:") || this.#drag || this.readonly || this.disabled) return;
     if (t.closest("button, input, textarea, a, select") || card.classList.contains("is-editing") || this.#isTemp(key.slice(2))) return;
     const r = card.getBoundingClientRect();
-    const d: Drag = { id: key.slice(2), card, pid: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, touch: e.pointerType === "touch", timer: 0, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    const d: Drag = { id: key.slice(2), card, pid: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType === "touch", timer: 0, raf: 0, dx: e.clientX - r.left, dy: e.clientY - r.top };
     this.#drag = d;
     if (d.touch) d.timer = window.setTimeout(() => this.#drag === d && this.#startDrag(e.clientX, e.clientY), PRESS_MS);
     addEventListener("pointermove", this.#onMove, { passive: false });
@@ -1100,12 +1104,28 @@ export class NxCauses extends Base {
     d.card.setAttribute("data-lifted", "");
     this.setAttribute("data-dragging", "");
     getSelection?.()?.removeAllRanges();
+    // Cerca de un borde, el lienzo se desplaza solo: el destino puede estar fuera de la vista.
+    const tick = () => {
+      if (this.#drag !== d) return;
+      const r = this.#stage.getBoundingClientRect();
+      const sx = edge(d.x, r.left, r.right);
+      const sy = edge(d.y, r.top, r.bottom);
+      const x0 = this.#stage.scrollLeft;
+      const y0 = this.#stage.scrollTop;
+      if (sx) this.#stage.scrollLeft += sx;
+      if (sy) this.#stage.scrollTop += sy;
+      if (this.#stage.scrollLeft !== x0 || this.#stage.scrollTop !== y0) this.#track(d.x, d.y);
+      d.raf = requestAnimationFrame(tick);
+    };
+    if (typeof requestAnimationFrame === "function") d.raf = requestAnimationFrame(tick);
     this.#track(x, y);
   }
 
   /** La sombra sigue al puntero; la tarjeta debajo dice si se puede soltar ahí. */
   #track(x: number, y: number): void {
     const d = this.#drag!;
+    d.x = x;
+    d.y = y;
     if (d.ghost) d.ghost.style.transform = `translate(${x - d.dx}px, ${y - d.dy}px)`;
     const under = (typeof document.elementFromPoint === "function" ? document.elementFromPoint(x, y) : null)?.closest?.<HTMLElement>(".nx-causes__card[data-key]");
     const over = under && this.contains(under) && under !== d.card ? under : undefined;
@@ -1130,6 +1150,7 @@ export class NxCauses extends Base {
     if (!d) return;
     this.#drag = null;
     clearTimeout(d.timer);
+    if (d.raf) cancelAnimationFrame(d.raf);
     removeEventListener("pointermove", this.#onMove);
     removeEventListener("pointerup", this.#onUp);
     removeEventListener("pointercancel", this.#onCancel);

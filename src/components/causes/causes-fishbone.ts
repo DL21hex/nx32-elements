@@ -9,7 +9,7 @@
 import { causeChildren, indexCauses, type CauseBox, type CauseDraftSpot, type CauseIndex, type CausesLayout, type CauseWire } from "./logic";
 import type { CausesData } from "./types";
 
-export const FISHBONE = { pad: 8, w: 208, h: 96, catW: 184, catH: 76, gap: 12, indent: 22, slant: 48, spineGap: 28, headW: 200, headH: 132, colGap: 28 } as const;
+export const FISHBONE = { pad: 8, w: 208, h: 100, catW: 184, catH: 76, gap: 12, indent: 22, slant: 48, spineGap: 28, headW: 200, headH: 132, colGap: 28 } as const;
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 

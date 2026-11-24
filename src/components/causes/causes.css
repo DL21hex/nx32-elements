@@ -158,6 +158,15 @@ nx-causes[disabled] .nx-causes__stage {
   padding: 0;
   list-style: none;
 }
+/* El árbol cubre el lienzo (tiene caja, aunque sus tarjetas vayan ubicadas): lo que no es tarjeta no atrapa el puntero. */
+.nx-causes__tree {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.nx-causes__card {
+  pointer-events: auto;
+}
 .nx-causes__item:focus {
   outline: none;
 }
@@ -268,7 +277,7 @@ nx-causes:not([readonly], [disabled]) .nx-causes__card:not(.is-cat, .is-editing)
   cursor: grab;
 }
 .nx-causes__card.is-cat {
-  justify-content: center;
+  justify-content: safe center;
   border-color: var(--nx-border-strong);
   background: var(--nx-sidebar, var(--nx-card));
   &.is-dismissed {
@@ -355,9 +364,20 @@ nx-causes[data-fishbone] .nx-causes__a {
   }
 }
 .nx-causes__by {
+  display: none;
   margin: 0;
   color: var(--nx-text-tertiary);
   font-size: 11px;
+}
+/* Quién lo escribió, solo con la tarjeta abierta (o en el esquema): la tarjeta cerrada es de alto fijo. */
+.is-active > .nx-causes__by {
+  display: block;
+}
+/* Lo de la tarjeta no se encoge: lo que no cabe se recorta entero, nunca a mitad de renglón. */
+.nx-causes__q,
+.nx-causes__a,
+.nx-causes__state {
+  flex: none;
 }
 .nx-causes__error {
   margin: 2px 0 0;
@@ -406,6 +426,12 @@ nx-causes[data-fishbone] .nx-causes__a {
   }
   &.is-danger {
     color: var(--nx-danger);
+  }
+  &.is-icon {
+    justify-content: center;
+    inline-size: 28px;
+    padding: 0;
+    color: var(--nx-muted-foreground);
   }
   &.is-primary {
     padding: 0 12px;
@@ -491,8 +517,10 @@ nx-causes[data-fishbone] .nx-causes__a {
     box-shadow: var(--nx-shadow-card);
   }
   .nx-causes__tree {
+    position: static;
     display: grid;
     gap: 12px;
+    pointer-events: auto;
   }
   .nx-causes__group {
     display: grid;
@@ -503,6 +531,9 @@ nx-causes[data-fishbone] .nx-causes__a {
     border-inline-start: 2px solid var(--nx-border);
   }
   .nx-causes__a {
+    display: block;
+  }
+  .nx-causes__by {
     display: block;
   }
 }

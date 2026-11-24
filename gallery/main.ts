@@ -34,6 +34,8 @@ import { mountTasksDemo } from "./demo-tasks";
 import "./pages/tasks.css";
 import { mountThreadDemo } from "./demo-thread";
 import "./pages/thread.css";
+import { mountCausesDemo } from "./demo-causes";
+import "./pages/causes.css";
 import { mountVoiceDemo } from "./demo-voice";
 import "./pages/voice.css";
 import { mountReviewDemo } from "./demo-review";
@@ -220,6 +222,7 @@ const NAV: MenuItem[] = [
       { id: "award", label: "Adjudicación", href: "#/award", icon: "scale" },
       { id: "checklist", label: "Procedimientos", href: "#/checklist", icon: "clipboard-check" },
       { id: "tasks", label: "Pendientes", href: "#/tasks", icon: "list-checks" },
+      { id: "causes", label: "Análisis de causas", href: "#/causes", icon: "clipboard-list" },
       { id: "planner", label: "Agenda de recursos", href: "#/planner", icon: "calendar-range" },
     ],
   },
@@ -291,6 +294,7 @@ const PAGES: Record<string, { template: string; mount?: (root: HTMLElement) => v
   "#/thread": { template: "page-thread", mount: mountThreadDemo },
   "#/checklist": { template: "page-checklist", mount: mountChecklistDemo },
   "#/tasks": { template: "page-tasks", mount: mountTasksDemo },
+  "#/causes": { template: "page-causes", mount: mountCausesDemo },
   "#/recurrence": { template: "page-recurrence", mount: mountRecurrenceDemo },
   "#/jobs": { template: "page-jobs", mount: mountJobsDemo },
   "#/th": { template: "page-th", mount: mountHrDemo },

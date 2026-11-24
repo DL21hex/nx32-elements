@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 0.32.1 — 2026-11-24
+
+- **`<nx-causes>` avisa el porqué que deja enfocado una operación.** Al guardar un porqué nuevo, el
+  mapa lo dejaba enfocado (`selected`) sin emitir `nx-causes-select`, así que `<nx-coach for>` no
+  preguntaba por él y `<nx-evidence for>` seguía en el nodo anterior hasta que se cambiaba de foco
+  a mano. Ahora todo cambio de lo enfocado —clic, teclado, `select()`, guardar, cancelar un
+  borrador, una rama que desaparece— pasa por un solo aviso, sin repetirlo si no cambió. Un porqué
+  en camino se avisa cuando llega su `id` del servidor, nunca con el provisional.
+
 ## 0.32.0 — 2026-11-24
 
 Tres elementos nuevos para el análisis de causa (una no conformidad, una falla, un accidente, un

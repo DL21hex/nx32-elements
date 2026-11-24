@@ -199,6 +199,58 @@ describe("<nx-causes>: editar en su lugar", () => {
     expect(changes[0].nodes.some((n) => n.id === "srv-9")).toBe(true);
   });
 
+  it("el porqué guardado queda enfocado y se AVISA (nx-causes-select) con el id del servidor, nunca el provisional", async () => {
+    // Sin el aviso, <nx-evidence for> y <nx-coach for> no se enteraban del porqué nuevo: seguía
+    // enfocado (`selected`), pero la IA no preguntaba hasta que se cambiaba de nodo.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    server(async (op) => {
+      await gate;
+      const next = structuredClone(MAP);
+      if (op.op === "add") next.nodes.push({ id: "srv-9", parent: op.parent ?? null, category: op.category, question: op.question ?? "", answer: op.answer });
+      return json({ causes: next });
+    });
+    const el = mount('endpoint="/api/causas"');
+    await tick();
+    el.select("b");
+    const sel: (string | null)[] = [];
+    el.addEventListener("nx-causes-select", (e) => sel.push(e.detail.node?.id ?? null));
+    el.draftChild("b");
+    const a = el.querySelector<HTMLTextAreaElement>('[data-key="d"] [data-f="a"]')!;
+    a.value = "No hay plan de limpieza.";
+    a.dispatchEvent(new Event("input", { bubbles: true }));
+    key(a, "Enter", { ctrlKey: true });
+    await tick();
+    expect(el.selected).not.toBe("b");
+    expect(sel).toEqual([]);
+    release();
+    await until(() => el.selected === "srv-9");
+    expect(sel).toEqual(["srv-9"]);
+    // Volver a enfocarlo no repite el aviso; enfocar otro, sí.
+    el.select("srv-9");
+    el.select("a");
+    expect(sel).toEqual(["srv-9", "a"]);
+  });
+  it("sin endpoint el porqué nuevo se avisa en el acto; Esc en el borrador avisa la vuelta al padre", async () => {
+    const el = mount();
+    await tick();
+    el.select("b");
+    const sel: (string | null)[] = [];
+    el.addEventListener("nx-causes-select", (e) => sel.push(e.detail.node?.id ?? null));
+    el.draftChild("a");
+    let a = el.querySelector<HTMLTextAreaElement>('[data-key="d"] [data-f="a"]')!;
+    key(a, "Escape");
+    expect(el.selected).toBe("a");
+    expect(sel).toEqual(["a"]);
+    el.draftChild("a");
+    a = el.querySelector<HTMLTextAreaElement>('[data-key="d"] [data-f="a"]')!;
+    a.value = "El turno no tiene la casilla";
+    a.dispatchEvent(new Event("input", { bubbles: true }));
+    key(a, "Enter", { ctrlKey: true });
+    expect(sel).toHaveLength(2);
+    expect(sel[1]).toBe(el.selected);
+    expect(el.causes.nodes.find((n) => n.id === el.selected)?.answer).toBe("El turno no tiene la casilla");
+  });
   it("el primer porqué de una categoría usa su prompt; Esc cancela el borrador", async () => {
     const el = mount();
     await tick();

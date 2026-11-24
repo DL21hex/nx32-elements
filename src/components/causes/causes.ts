@@ -145,6 +145,8 @@ export class NxCauses extends Base {
   #labels: CausesLabels = CAUSES_LABELS;
   /** El enfocado (foco itinerante): `n:<id>` o `c:<id>`. */
   #active: string | null = null;
+  /** Lo último avisado con `nx-causes-select` (ver `#announce`). */
+  #told: string | null = null;
   #draft: Draft | null = null;
   #edit: Edit | null = null;
   #dismissing: { category: string; reason: string } | null = null;
@@ -324,7 +326,7 @@ export class NxCauses extends Base {
     const a = this.#active;
     if (a && !this.#exists(a)) {
       this.#active = null;
-      if (a.startsWith("n:")) this.#emit("select", { node: null } satisfies CausesSelectDetail);
+      this.#announce();
     }
     if (this.#edit && !this.#idx.byId.has(this.#edit.id)) this.#edit = null;
     if (this.#draft && (this.#draft.parent ? !this.#idx.byId.has(this.#draft.parent) : !this.#data.categories.some((c) => c.id === this.#draft!.category))) this.#draft = null;
@@ -334,6 +336,22 @@ export class NxCauses extends Base {
   }
   #isTemp(id: string): boolean {
     return this.#pending.some((p) => p.temp === id);
+  }
+
+  /**
+   * Avisa `nx-causes-select` si lo enfocado cambió desde el último aviso. TODO cambio de `#active`
+   * acaba aquí —también los de una operación: el porqué recién guardado queda enfocado—, porque
+   * `<nx-evidence for>` y `<nx-coach for>` siguen al mapa por este evento y no leen `selected`.
+   * Un nodo provisional se avisa cuando llega su `id` del servidor: avisado con el provisional, la
+   * evidencia se guardaría contra un nodo que no existe.
+   */
+  #announce(): void {
+    const key = this.#active;
+    if (key === this.#told) return;
+    if (key?.startsWith("n:") && this.#isTemp(key.slice(2))) return;
+    this.#told = key;
+    const node = key?.startsWith("n:") ? this.#idx.byId.get(key.slice(2)) : undefined;
+    this.#emit("select", (key?.startsWith("c:") ? { node: null, category: key.slice(2) } : { node: node ? { ...node } : null }) satisfies CausesSelectDetail);
   }
   #category(id: string): CauseCategory | undefined {
     return this.#data.categories.find((c) => c.id === id);
@@ -390,6 +408,7 @@ export class NxCauses extends Base {
       if (temp) this.#active = `n:${temp}`;
       else if (after !== undefined) this.#active = after;
       this.#render(this.#keepItem());
+      this.#announce();
       this.#emit("change", { causes: this.#data });
       return true;
     }
@@ -398,6 +417,7 @@ export class NxCauses extends Base {
     if (temp) this.#active = `n:${temp}`;
     else if (after !== undefined) this.#active = after;
     this.#render(this.#keepItem());
+    this.#announce();
     void this.#flush();
     return true;
   }
@@ -450,6 +470,7 @@ export class NxCauses extends Base {
           this.#recompute();
           if (wasTemp && this.#exists(p.key)) this.#active = p.key;
           this.#render(focus);
+          this.#announce();
           this.#say(fill(this.#labels.failed, { message: error }));
           this.#emit("error", { op: p.op, message: error } satisfies CausesErrorDetail);
           continue;
@@ -463,6 +484,7 @@ export class NxCauses extends Base {
         } else this.#confirmed = applyCauseOp(this.#confirmed, p.op, p.temp);
         this.#recompute();
         this.#render(focus ? { ...focus, key: this.#active ?? focus.key } : undefined);
+        this.#announce();
         this.#emit("change", { causes: this.#data });
       }
     } finally {
@@ -761,8 +783,7 @@ export class NxCauses extends Base {
       if (old) this.#paintActive(old, false);
       if (now) this.#paintActive(now, true);
       if (now) this.#tabTo(now);
-      const node = key?.startsWith("n:") ? this.#idx.byId.get(key.slice(2)) : undefined;
-      this.#emit("select", (key?.startsWith("c:") ? { node: null, category: key.slice(2) } : { node: node ? { ...node } : null }) satisfies CausesSelectDetail);
+      this.#announce();
     }
     const li = key ? this.#items.get(key) : undefined;
     if (focus && li) {
@@ -905,6 +926,7 @@ export class NxCauses extends Base {
     this.#dismissing = null;
     this.#active = `n:${id}`;
     this.#render({ key: `n:${id}`, part: "a" });
+    this.#announce();
   }
 
   #save(key: string): void {
@@ -946,6 +968,7 @@ export class NxCauses extends Base {
     else this.#edit = null;
     if (back) this.#active = back;
     this.#render(back ? { key: back, part: "item" } : undefined);
+    this.#announce();
   }
 
   async #remove(node: CauseNode, origin: Element | null): Promise<void> {

@@ -1,5 +1,36 @@
 # Registro de cambios
 
+## 0.32.0 — 2026-11-24
+
+Tres elementos nuevos para el análisis de causa (una no conformidad, una falla, un accidente, un
+reclamo). Se conectan por el `id` del mapa y sus eventos, y cada uno sirve solo.
+
+- **`<nx-causes>`: el mapa de causas.** Los porqués agrupados por categorías, editados en su lugar,
+  en dos vistas de los mismos datos: el árbol horizontal y la espina de pescado (que se carga con
+  `import()`); más angosto que 640 px, un esquema vertical. Cada tarjeta dice si es «Causa raíz»,
+  cuántas evidencias tiene o si es «Hipótesis». «Siguiente porqué» abre el borrador hijo con la
+  pregunta propuesta («¿Por qué {answer}?»), arrastrar re-ubica un porqué (nunca sobre algo que
+  cuelga de él) y el teclado recorre el `role="tree"`. Cada cambio es un `POST {endpoint}` `{op}`
+  (`add`, `update`, `root`, `move`, `remove`, `dismiss`, `undismiss`) que se ve al instante, sale en
+  orden y responde el mapa entero; con `{error}` vuelve atrás y el motivo queda junto al nodo.
+  Métodos `draftChild`, `select` y `setEvidenceCount`; eventos `nx-causes-select`, `-op`
+  (cancelable), `-change`, `-evidence`, `-error` y `-view`.
+- **`<nx-evidence>`: la evidencia de un elemento.** Archivos, registros enlazados (búsqueda en
+  `link-source`) y notas, cada uno con lo que prueba. No sube nada: el archivo sale en
+  `nx-evidence-file` (cancelable) y la app lo devuelve con `add({kind: "file", file})`. Con `for`
+  sigue el nodo enfocado del mapa y le actualiza el contador. `remove(id)` quita una evidencia;
+  sin argumento sigue siendo el `remove()` del DOM.
+- **`<nx-coach>`: la IA que pregunta.** `POST {endpoint}` `{intent, focus}` →
+  `{suggestions, note?}`. Con `for` pide al quedarse en un nodo (en caché por nodo y respuesta),
+  «Revisar todo el análisis» revisa el mapa entero y «Usar esta pregunta» abre el borrador en el
+  mapa. Siempre a la vista: «La IA pregunta; las respuestas y la causa las escribes tú».
+- Solid: `nx32-elements/solid/causes` (`<Causes>`), `/solid/evidence` (`<Evidence>`) y
+  `/solid/coach` (`<Coach>`). BDUI: `Causes`, `Evidence`, `Coach` (`linkSource` entra en
+  `URL_PROPS`). CSS: `causes.css`, `evidence.css`, `coach.css` (también en `nx32-elements.css`).
+- Galería: «Análisis de causas» (`#/causes`), los tres juntos contra una API de mentira.
+- Peso: `causes.js` 13,1 KB (+ 1,2 KB la espina), `evidence.js` 8 KB (+ ~0,8 KB la búsqueda de
+  registros), `coach.js` 5,3 KB; CSS 2,2 + 1,5 + 1 KB.
+
 ## 0.31.2 — 2026-11-10
 
 - **`<nx-grid>`: un chip de filtro con muchos valores ya no es un párrafo.** Nombra hasta tres

@@ -120,6 +120,12 @@ const BUDGET = [
   ["dist/tasks.js", 14.25 * 1024, "tasks + núcleo (ESM; la lista de personas y el dictado con import())"],
   // El chunk de la lista importa el de tasks (ya cargado en la página): se mide todo lo que baja la página.
   [lazy("tasks-pick"), 16.25 * 1024, "nx-tasks con su lista de personas del @ (al entrar al campo con people-source)"],
+  ["dist/causes.js", 13.25 * 1024, "causes + núcleo (ESM; la espina de pescado y nxConfirm con import())"],
+  [lazy("causes-fishbone"), 1.25 * 1024, "disposición de la espina de pescado de nx-causes (al pasar a esa vista)"],
+  ["dist/evidence.js", 8.25 * 1024, "evidence + núcleo (ESM; la búsqueda de registros, nx-handoff y nxConfirm con import())"],
+  // Importa el chunk de la evidencia (ya cargado en la página): la cifra lo incluye; la búsqueda sola son ~0,8 KB.
+  [lazy("evidence-link"), 9 * 1024, "nx-evidence con su búsqueda de registros para enlazar (al elegir «Enlace»)"],
+  ["dist/coach.js", 5.5 * 1024, "coach + núcleo (ESM)"],
   ["dist/bdui.js", 2.5 * 1024, "adaptador BDUI (el registro crece con cada componente)"],
   ["dist/solid/index.jsx", 0.75 * 1024, "adaptador Solid, índice (solo reexporta los de cada componente)"],
   ["dist/solid/grid.jsx", 1 * 1024, "adaptador Solid de grid (JSX; importa el componente de dist/, no lo copia)"],
@@ -192,6 +198,9 @@ const BUDGET = [
   ["dist/review.css", 1.75 * 1024, "review (CSS)"],
   ["dist/voice.css", 1.5 * 1024, "voice (CSS)"],
   ["dist/thread.css", 2.25 * 1024, "thread (CSS)"],
+  ["dist/causes.css", 2.25 * 1024, "causes (CSS)"],
+  ["dist/evidence.css", 1.75 * 1024, "evidence (CSS)"],
+  ["dist/coach.css", 1 * 1024, "coach (CSS)"],
   ["dist/checklist.css", 3 * 1024, "checklist (CSS)"],
   ["dist/recurrence.css", 1.5 * 1024, "recurrence (CSS)"],
   ["dist/jobs.css", 2.25 * 1024, "jobs (CSS)"],

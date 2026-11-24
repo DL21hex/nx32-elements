@@ -1,6 +1,6 @@
 {
   "name": "nx32-elements",
-  "version": "0.31.2",
+  "version": "0.32.0",
   "description": "Componentes web ultraligeros, sin dependencias, compatibles con BDUI. Funcionan en HTML plano y en SolidJS.",
   "type": "module",
   "private": true,
@@ -374,6 +374,21 @@
       "types": "./dist/types/components/tasks/index.d.ts",
       "import": "./dist/tasks.js",
       "default": "./dist/tasks.js"
+    },
+    "./causes": {
+      "types": "./dist/types/components/causes/index.d.ts",
+      "import": "./dist/causes.js",
+      "default": "./dist/causes.js"
+    },
+    "./evidence": {
+      "types": "./dist/types/components/evidence/index.d.ts",
+      "import": "./dist/evidence.js",
+      "default": "./dist/evidence.js"
+    },
+    "./coach": {
+      "types": "./dist/types/components/coach/index.d.ts",
+      "import": "./dist/coach.js",
+      "default": "./dist/coach.js"
     },
     "./icons": {
       "types": "./dist/types/icons/index.d.ts",

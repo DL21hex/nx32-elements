@@ -86,6 +86,9 @@ const registry = new Map<string, Entry>(
     Recurrence: "recurrence",
     Jobs: "jobs",
     Tasks: "tasks",
+    Causes: "causes",
+    Evidence: "evidence",
+    Coach: "coach",
     Button: "button",
   }).map(([name, tag]) => [name, { tag: `nx-${tag}` }]),
 );
@@ -98,7 +101,7 @@ const forbidden = (k: string) => FORBIDDEN.test(k) || isHandler(k);
 
 /** Props que llevan una URL a la que el componente pide datos o envía algo. El agente las quita de
  *  lo que muestra el modelo (`nx_show`): una respuesta del modelo no elige a dónde van los datos. */
-export const URL_PROPS: ReadonlySet<string> = new Set(["endpoint", "action", "source", "explainEndpoint", "channel", "stream", "ping", "href", "url", "handoff", "peopleSource", "refsSource", "breachEndpoint", "handoffEndpoint"]);
+export const URL_PROPS: ReadonlySet<string> = new Set(["endpoint", "action", "source", "explainEndpoint", "channel", "stream", "ping", "href", "url", "handoff", "peopleSource", "refsSource", "breachEndpoint", "handoffEndpoint", "linkSource"]);
 
 /** Registra un componente propio (o un alias) para `render`. Solo elementos personalizados (con
  *  guion): un `<a>` o un `<iframe>` con props de un payload se saltarían el saneo de URLs. Sin

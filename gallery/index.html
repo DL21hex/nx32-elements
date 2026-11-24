@@ -4505,6 +4505,92 @@ import { PasteFill } from "nx32-elements/solid/paste-fill";
           </div>
         </template>
 
+        <!-- ================================================================ Análisis de causas -->
+        <template id="page-causes">
+          <p class="eyebrow">Componentes</p>
+          <h1>Análisis de causas <code class="tag">&lt;nx-causes&gt;</code> <code class="tag">&lt;nx-evidence&gt;</code> <code class="tag">&lt;nx-coach&gt;</code></h1>
+          <p class="lead">
+            Un mapa de porqués por categoría que se edita en su lugar, la evidencia que sostiene cada respuesta y una IA que
+            pregunta (nunca responde). Los tres se conectan por el <code>id</code> del mapa y sus eventos: no se conocen.
+          </p>
+
+          <h2>La parada de la línea 2</h2>
+          <div class="rca" lang="es-CO">
+            <nx-causes class="rca-card" id="rca-map" endpoint="/demo/causes/mapa" locale="es-CO"></nx-causes>
+            <div class="rca-side">
+              <nx-evidence class="rca-card" id="rca-evidence" for="rca-map" endpoint="/demo/causes/evidencia" link-source="/demo/causes/registros" locale="es-CO"></nx-evidence>
+              <nx-coach class="rca-card" id="rca-coach" for="rca-map" endpoint="/demo/causes/coach" locale="es-CO"></nx-coach>
+            </div>
+          </div>
+
+          <div class="rca-tools">
+            <button type="button" class="dlg-plain" id="rca-fail" aria-pressed="false">Rechazar el próximo cambio</button>
+            <button type="button" class="dlg-plain" id="rca-reset">Restaurar el análisis</button>
+          </div>
+          <p class="sel-tip">
+            Enfoca un porqué (clic o <kbd>Tab</kbd> y las flechas): la evidencia y la IA lo siguen. <kbd>n</kbd> abre el
+            siguiente porqué con la pregunta propuesta, <kbd>Enter</kbd> edita, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> guarda,
+            <kbd>r</kbd> marca la causa raíz (en una hoja) y <kbd>Supr</kbd> quita. Arrastra una tarjeta sobre otra para
+            moverla; suelta una foto o pega una captura en el panel de evidencia. «Rechazar el próximo cambio» muestra cómo
+            vuelve atrás el mapa con el motivo junto al nodo.
+          </p>
+          <ol class="stage__log btn-events" id="rca-log"></ol>
+
+          <h2>Cómo funciona</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
+              <tbody>
+                <tr><td>Mapa</td><td>El árbol (el problema a la izquierda, las categorías y los porqués hacia la derecha) o la espina de pescado: los mismos datos, la disposición calculada en el navegador. Más angosto que 640 px, un esquema vertical por categoría.</td></tr>
+                <tr><td>Tarjeta</td><td>La pregunta, la respuesta y su estado: «Causa raíz» (con el camino resaltado), «N evidencias» o «Hipótesis» (borde punteado). Enfocada, la respuesta entera y sus acciones.</td></tr>
+                <tr><td>Siguiente porqué</td><td>Una tarjeta borrador hija con la pregunta propuesta («¿Por qué el filtro estaba tapado?»): la respuesta anterior en minúscula y sin el punto final. El primer porqué de una rama usa la pregunta de su categoría.</td></tr>
+                <tr><td>Servidor</td><td>Cada cambio es una operación (<code>add</code>, <code>update</code>, <code>root</code>, <code>move</code>, <code>remove</code>, <code>dismiss</code>, <code>undismiss</code>) que se ve al instante y sale en orden. El servidor contesta el mapa entero; si rechaza, el mapa vuelve atrás.</td></tr>
+                <tr><td>Evidencia</td><td>Archivos, registros enlazados y notas, cada uno con lo que prueba. El componente no sube nada: entrega el archivo en <code>nx-evidence-file</code> y la app lo sube y llama <code>add()</code>. El contador del nodo se actualiza solo.</td></tr>
+                <tr><td>IA</td><td>Al quedarse en un nodo, pide la siguiente pregunta (en caché por nodo y respuesta). «Usar esta pregunta» abre el borrador en el mapa; «Descartar» la esconde. Las respuestas y la causa las escribe la persona.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Uso</h2>
+          <div class="tabs" data-tabs>
+            <div role="tablist">
+              <button role="tab" aria-selected="true">HTML</button>
+              <button role="tab" aria-selected="false">SolidJS</button>
+            </div>
+            <pre role="tabpanel"><code>&lt;nx-causes id="mapa" endpoint="/api/hallazgos/7/causas"&gt;&lt;/nx-causes&gt;
+    &lt;nx-evidence for="mapa" endpoint="/api/hallazgos/7/evidencia" link-source="/api/registros"&gt;&lt;/nx-evidence&gt;
+    &lt;nx-coach for="mapa" endpoint="/api/hallazgos/7/ia"&gt;&lt;/nx-coach&gt;
+
+    &lt;script type="module"&gt;
+      mapa.causes = await (await fetch("/api/hallazgos/7/causas")).json();
+      document.querySelector("nx-evidence").addEventListener("nx-evidence-file", async (e) =&gt; {
+        e.preventDefault();
+        const { key } = await subir(e.detail.file);
+        e.target.add({ kind: "file", text: e.detail.text, file: { key, name: e.detail.file.name, type: e.detail.file.type, size: e.detail.file.size } });
+      });
+    &lt;/script&gt;</code></pre>
+            <pre role="tabpanel" hidden><code>import { Causes } from "nx32-elements/solid/causes";
+    import { Evidence } from "nx32-elements/solid/evidence";
+    import { Coach } from "nx32-elements/solid/coach";
+
+    &lt;Causes id="mapa" causes={mapa()} endpoint={`/api/hallazgos/${id}/causas`} /&gt;
+    &lt;Evidence for="mapa" items={evidencia()} endpoint={`/api/hallazgos/${id}/evidencia`} onFile={subir} /&gt;
+    &lt;Coach for="mapa" endpoint={`/api/hallazgos/${id}/ia`} /&gt;</code></pre>
+          </div>
+
+          <h2>API</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nombre</th><th>Descripción</th></tr></thead>
+              <tbody>
+                <tr><td><code>&lt;nx-causes&gt;</code></td><td><code>causes</code>, <code>endpoint</code> (<code>POST {op, …}</code> → <code>{causes}</code>), <code>view</code> (<code>tree</code> · <code>fishbone</code>), <code>readonly</code>, <code>disabled</code>, <code>max-depth</code> (9), <code>locale</code>, <code>labels</code>. Métodos <code>draftChild(id, pregunta?)</code>, <code>select(id)</code>, <code>setEvidenceCount(id, n)</code>. Eventos <code>nx-causes-select</code>, <code>-op</code> (cancelable), <code>-change</code>, <code>-evidence</code>, <code>-error</code>, <code>-view</code>.</td></tr>
+                <tr><td><code>&lt;nx-evidence&gt;</code></td><td><code>items</code>, <code>subject</code> o <code>for</code>, <code>endpoint</code> (<code>{op: "add" | "remove"}</code> → <code>{items}</code>), <code>link-source</code>, <code>handoff</code>, <code>accept</code>, <code>max-size</code>, <code>readonly</code>. Métodos <code>add(entrada)</code>, <code>remove(id)</code>, <code>openAdd(subject?)</code>. Eventos <code>nx-evidence-file</code> (cancelable), <code>-change</code>, <code>-error</code>, <code>-open</code>.</td></tr>
+                <tr><td><code>&lt;nx-coach&gt;</code></td><td><code>endpoint</code> (<code>{intent, focus}</code> → <code>{suggestions, note?}</code>), <code>for</code>, <code>auto</code>, <code>readonly</code>. Métodos <code>ask(focus?, intent?)</code>, <code>clear()</code>. Eventos <code>nx-coach-request</code> (cancelable), <code>nx-coach-use</code> (cancelable), <code>nx-coach-error</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
             <!-- ================================================================ Procedimientos -->
             <template id="page-checklist">
               <p class="eyebrow">Componentes</p>

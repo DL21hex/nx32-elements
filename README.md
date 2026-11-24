@@ -54,6 +54,9 @@ página HTML plana, en SolidJS (con SSR) o pintados desde un JSON que manda el b
 | `<nx-recurrence>` + núcleo (ESM); el intérprete de frases y los controles se cargan aparte | ≈ 9,4 KB |
 | `<nx-jobs>` + núcleo (ESM); el panel se carga aparte | ≈ 9,2 KB |
 | `<nx-tasks>` + lector de fechas + núcleo (ESM); la lista del `@` y el dictado se cargan aparte | ≈ 14,0 KB |
+| `<nx-causes>` + núcleo (ESM); la espina de pescado y la confirmación se cargan aparte | ≈ 13,1 KB |
+| `<nx-evidence>` + núcleo (ESM); la búsqueda de registros, `<nx-handoff>` y la confirmación se cargan aparte | ≈ 8 KB |
+| `<nx-coach>` + núcleo (ESM) | ≈ 5,3 KB |
 | `<nx-field>` + núcleo (ESM) | ≈ 3,9 KB |
 | `<nx-form>` + campo + núcleo (ESM); `<nx-number>`, `<nx-select>`, `<nx-date>`, `<nx-otp>` y `<nx-password>` se cargan si el esquema los usa | ≈ 24,7 KB |
 | `<nx-date>` + calendario + núcleo (ESM) | ≈ 6,8 KB |
@@ -3565,6 +3568,104 @@ mira (una firma, una aprobación) y lo que él les pidió a otros, con quién fa
 | Eventos | `nx-tasks-commit` `{key, type: "create", title, due?, urgent, people}` o `{key, type: "done", id, done}`, `nx-tasks-undo` `{key, type}`, `nx-tasks-open` `{kind: "task"\|"link"\|"request", item}` (cancelable), `nx-tasks-options` `{draft: {title, due?, urgent, people}}` (cancelable) |
 | Protocolo | `people-source?q=` → `[{id, name, detail?, avatar?}]` o `{items: […]}` (el de `<nx-thread>`) · una tarea recién creada tiene como `id` la `key` de su `create` hasta su `settle` (una marca que sale con la página cerrándose lo lleva) · lo confirmado se sostiene hasta que `items`/`requests` lo reflejan |
 | Funciones | `parseTask(texto, {today, people, resolved, keepDate, keepUrgent, mentionsOnly})`, `taskStrongMatch()`, `groupTasks()`, `taskGroup()`, `taskCounts()`, `taskDueText()`, `taskShortDate()`, `taskRequestSummary()`, `cleanTaskItems()`, `cleanTaskLinks()`, `cleanTaskRequests()`, `TASKS_LABELS`, `TASK_GROUPS` |
+
+## El análisis de causas: `<nx-causes>`, `<nx-evidence>` y `<nx-coach>`
+
+**Un mapa de porqués con su evidencia y una IA que pregunta.** Para cualquier análisis de causa
+(una no conformidad, una falla de un equipo, un accidente, un reclamo): los porqués agrupados por
+categorías (espina de pescado + cinco porqués), lo que sostiene cada respuesta y una IA que propone
+la siguiente pregunta sin escribir la respuesta. Los tres se conectan por el `id` del mapa y sus
+eventos: ninguno conoce los tipos de los otros, y cada uno sirve solo.
+
+### `<nx-causes>`
+
+- **Dos vistas de los mismos datos**: el árbol horizontal (el problema a la izquierda, la columna de
+  categorías y los porqués por nivel hacia la derecha, con las líneas en SVG detrás de las
+  tarjetas) y la espina de pescado (la cabeza a la derecha y las categorías alternadas arriba y
+  abajo; se carga con `import()`). La disposición se calcula en el navegador (`causesTreeLayout`).
+  Más angosto que 640 px, las dos caen a un esquema vertical por categoría.
+- **Cada nodo, una tarjeta**: la pregunta (atenuada), la respuesta (tres renglones; entera al
+  enfocarla) y su estado: «Causa raíz» (en el color del acento, con el camino hasta ella resaltado),
+  «N evidencias» o «Hipótesis» (borde punteado). La cabecera: «7 porqués · 4 con evidencia · 3
+  hipótesis · 1 causa raíz» y el conmutador de vista.
+- **Se edita en su lugar**: el nodo enfocado enseña «Siguiente porqué», «Evidencia», «Causa raíz»
+  (solo en una hoja), «Editar» y «Quitar» (con confirmación). «Siguiente porqué» abre una tarjeta
+  borrador hija con la pregunta propuesta («¿Por qué el filtro estaba tapado?»: la respuesta
+  anterior en minúscula y sin el punto final; una sigla no se toca) y el foco en la respuesta. El
+  primer porqué de una rama usa la pregunta de su categoría (`prompt`). Una categoría sin ramas
+  ofrece «Abrir rama» y «Descartar» (con motivo); una descartada queda atenuada con su motivo y
+  «Volver a considerar».
+- **Arrastrar** una tarjeta sobre otra la vuelve su hija; sobre una categoría, su primer porqué.
+  Nunca sobre algo que cuelga de ella (`canMoveCause`); cerca del borde, el lienzo se desplaza.
+- **Teclado**: un `role="tree"` con foco itinerante. ← padre, → hijo, ↑/↓ hermanos, <kbd>Enter</kbd>
+  edita, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> guarda, <kbd>Esc</kbd> cancela,
+  <kbd>Insert</kbd> o <kbd>n</kbd> siguiente porqué, <kbd>r</kbd> causa raíz, <kbd>Supr</kbd> quita.
+- **El servidor manda**: cada cambio es un `POST {endpoint}` `{op, …}` que se ve al instante, sale en
+  orden y responde el mapa entero `{causes}`. Con `{error}` el mapa vuelve a como estaba y el motivo
+  queda junto al nodo (un porqué nuevo que no se guardó vuelve a su borrador con lo escrito).
+
+```html
+<nx-causes id="mapa" endpoint="/api/analisis/7/causas" view="tree"></nx-causes>
+<script>
+  mapa.causes = {
+    problem: { title: "La línea 2 paró 3 horas" },
+    categories: [{ id: "maq", label: "Máquina", prompt: "¿Qué de la máquina falló?" }, { id: "met", label: "Método" }],
+    nodes: [{ id: "a", category: "maq", question: "¿Qué de la máquina falló?", answer: "La bomba se recalentó.", evidence: 2 }],
+  };
+</script>
+```
+
+| | |
+|---|---|
+| Propiedades / atributos | `causes` (`{problem: {title, detail?}, categories: [{id, label, prompt?, dismissed?: {reason, by?}}], nodes: [{id, parent?, category, question, answer, root?, evidence?, author?}]}`; el getter devuelve lo que se ve), `endpoint`, `view` (`tree` · `fishbone`), `readonly`, `disabled`, `max-depth` (9), `locale`, `labels` (`CAUSES_LABELS`; `nextQuestion` = «¿Por qué {answer}?») · getter `selected` |
+| Métodos | `draftChild(id, pregunta?)` → `boolean` (el `id` de un nodo o de una categoría), `select(id \| null)`, `setEvidenceCount(id, n)` |
+| Eventos | `nx-causes-select` `{node \| null, category?}`, `nx-causes-op` `{op}` (cancelable, antes de aplicar y enviar), `nx-causes-change` `{causes}`, `nx-causes-evidence` `{node}`, `nx-causes-error` `{op, message}`, `nx-causes-view` `{view}` |
+| Protocolo | `POST {endpoint}` `{op: "add", parent?, category, question?, answer}` · `{op: "update", id, question?, answer?}` · `{op: "root", id, root}` · `{op: "move", id, parent, category}` · `{op: "remove", id}` · `{op: "dismiss", category, reason}` · `{op: "undismiss", category}` → `{causes}`; un 4xx/5xx o `{error}` revierte |
+| Funciones | `cleanCauses()`, `indexCauses()`, `causeChildren()`, `causeDepth()`, `causeDescendants()`, `causePath()`, `causeCounts()`, `causeNextQuestion()`, `canMoveCause()`, `applyCauseOp()`, `findAddedNode()`, `causeRootChain()`, `causesTreeLayout()`, `isCauseLeaf()`, `CAUSES_LABELS`, `CAUSES_MAX_DEPTH` |
+
+### `<nx-evidence>`
+
+- **La evidencia de un elemento**: archivos (con miniatura si es una imagen), registros enlazados y
+  notas, cada uno con lo que prueba, quién y cuándo; se abre en otra pestaña y se quita con
+  confirmación.
+- **Agregar**: soltar un archivo en el panel, pegarlo (<kbd>Ctrl</kbd>+<kbd>V</kbd>), elegirlo o,
+  con `handoff`, tomar la foto con el celular (`<nx-handoff>`). «¿Qué prueba?» es obligatorio.
+  Un registro se busca en `link-source`; una nota es solo texto.
+- **El elemento no sube nada**: el archivo sale en `nx-evidence-file` (cancelable); la app lo sube y
+  llama `add({kind: "file", text, file: {key, name, type, size}})`. Si nadie cancela el evento,
+  avisa que ahí no se adjuntan archivos.
+- **Con `for`** (el `id` de un `<nx-causes>`) sigue el nodo enfocado («Sostiene: la bomba falló»),
+  «Evidencia» en un nodo abre la captura, y cada cambio actualiza el contador de ese nodo.
+
+| | |
+|---|---|
+| Propiedades / atributos | `items` (`{id, subject, kind: "file" \| "link" \| "note", text, name?, href?, thumb?, by?, at?}`, de todos los elementos), `subject` o `for`, `endpoint`, `link-source`, `handoff`, `accept`, `max-size` (bytes, 20 MB), `readonly`, `locale`, `labels` (`EVIDENCE_LABELS`) |
+| Métodos | `add({subject?, kind, text, file?, link?})` → `Promise<items \| null>`, `remove(id)` → `Promise<boolean>` (sin `id`, el `remove()` del DOM), `openAdd(subject?)` |
+| Eventos | `nx-evidence-file` `{subject, file, text}` (cancelable), `nx-evidence-change` `{items, subject, for?}`, `nx-evidence-error` `{op, message}`, `nx-evidence-open` `{item}` (cancelable) |
+| Protocolo | `POST {endpoint}` `{op: "add", subject, kind, text, file?: {key, name, type, size}, link?: {id, label}}` · `{op: "remove", id}` → `{items}` · `link-source?q=` → `{options: [{value, label, detail?}]}` |
+| Funciones | `cleanEvidence()`, `evidenceFor()`, `evidenceCounts()`, `evidenceAddBody()`, `cleanEvidenceLinkOptions()`, `EVIDENCE_LABELS`, `EVIDENCE_KINDS`, `EVIDENCE_MAX_SIZE` |
+
+### `<nx-coach>`
+
+- **La IA pregunta; las respuestas y la causa las escribe la persona** (lo dice siempre, al pie).
+- Con `for`, al quedarse en un nodo ~600 ms pide la siguiente pregunta (en caché por nodo y
+  respuesta: volver no repite la consulta). «Revisar todo el análisis» pide una revisión del mapa
+  entero.
+- Cada sugerencia lleva su ícono y su tipo (pregunta, aviso, pista). «Usar esta pregunta» abre en el
+  mapa la tarjeta borrador con esa pregunta (`draftChild`); «Descartar» la esconde.
+
+```html
+<nx-evidence for="mapa" endpoint="/api/analisis/7/evidencia" link-source="/api/registros"></nx-evidence>
+<nx-coach for="mapa" endpoint="/api/analisis/7/ia"></nx-coach>
+```
+
+| | |
+|---|---|
+| Propiedades / atributos | `endpoint`, `for`, `auto` (por defecto sí; `auto="false"` no pide al enfocar), `readonly` (sin «Usar esta pregunta»), `locale`, `labels` (`COACH_LABELS`) |
+| Métodos | `ask(focus?, intent?)`, `clear()` |
+| Eventos | `nx-coach-request` `{intent, focus}` (cancelable), `nx-coach-use` `{suggestion, target}` (cancelable), `nx-coach-error` `{intent, message}` |
+| Protocolo | `POST {endpoint}` `{intent: "next" \| "review", focus: {id, question, answer, category, depth, root, evidence} \| null}` → `{suggestions: [{id, kind: "question" \| "warning" \| "tip", text, target?, use?: {value}}], note?}` o `{error}` |
+| Funciones | `coachKey()`, `coachFocus()`, `cleanCoachResponse()`, `COACH_LABELS`, `COACH_DELAY` |
 
 ## Desarrollo
 

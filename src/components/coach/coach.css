@@ -1,0 +1,169 @@
+/*
+ * <nx-coach>. Sin variables propias. La advertencia del pie va siempre a la vista: la IA pregunta,
+ * no responde.
+ */
+
+nx-coach {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  color: var(--nx-foreground);
+  font: 13.5px/1.45 var(--nx-font-sans);
+
+  & *,
+  & *::before {
+    box-sizing: border-box;
+  }
+  & [hidden] {
+    display: none !important;
+  }
+  & :focus-visible {
+    outline: 2px solid var(--nx-ring);
+    outline-offset: 1px;
+  }
+  & button {
+    font: inherit;
+    color: inherit;
+  }
+}
+.nx-coach__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nx-coach__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.nx-coach__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  & .nx-glyph {
+    color: var(--nx-primary-ink);
+  }
+}
+.nx-coach__review,
+.nx-coach__btn {
+  min-block-size: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--nx-border-strong);
+  border-radius: var(--nx-radius-sm);
+  background: var(--nx-card);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: var(--nx-hover);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+.nx-coach__btn.is-primary {
+  border-color: transparent;
+  background: var(--nx-primary-soft);
+  color: var(--nx-primary-ink);
+  &:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--nx-primary-soft), var(--nx-primary) 12%);
+  }
+}
+.nx-coach__about {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--nx-muted-foreground);
+  font-size: 12.5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.nx-coach__body {
+  margin-block-start: 10px;
+  & > .nx-wait {
+    min-block-size: 72px;
+  }
+}
+.nx-coach__idle,
+.nx-coach__note {
+  margin: 0;
+  color: var(--nx-muted-foreground);
+  font-size: 12.5px;
+}
+.nx-coach__note {
+  margin-block-start: 8px;
+  font-style: italic;
+}
+.nx-coach__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nx-coach__item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--nx-border);
+  border-radius: var(--nx-radius-md);
+  background: var(--nx-card);
+  &.is-warning {
+    border-color: color-mix(in oklch, var(--nx-warning) 45%, var(--nx-border));
+    background: linear-gradient(var(--nx-warning-soft), var(--nx-warning-soft)), var(--nx-card);
+  }
+}
+.nx-coach__icon {
+  display: grid;
+  place-items: start center;
+  padding-block-start: 2px;
+  color: var(--nx-primary-ink);
+  .is-warning > & {
+    color: var(--nx-warning-ink, var(--nx-foreground));
+  }
+  .is-tip > & {
+    color: var(--nx-muted-foreground);
+  }
+}
+.nx-coach__main {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+.nx-coach__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.nx-coach__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.nx-coach__error {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  color: var(--nx-danger);
+  font-size: 12.5px;
+  & p {
+    margin: 0;
+  }
+}
+.nx-coach__disclaimer {
+  margin: 10px 0 0;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--nx-border-subtle);
+  color: var(--nx-text-tertiary);
+  font-size: 11.5px;
+}

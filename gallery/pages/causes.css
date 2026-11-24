@@ -1,0 +1,32 @@
+/* ---------------------------------------------------------------- demo de <nx-causes>, <nx-evidence> y <nx-coach> */
+
+.rca {
+  display: grid;
+  gap: 20px;
+}
+.rca-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (width < 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rca-card {
+  min-inline-size: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--nx-border);
+  border-radius: calc(var(--nx-radius-lg) + 4px);
+  background: var(--nx-card);
+}
+nx-causes.rca-card {
+  --nx-causes-height: 560px;
+}
+.rca-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px 4px;
+}

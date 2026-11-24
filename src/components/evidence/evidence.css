@@ -1,0 +1,366 @@
+/*
+ * <nx-evidence>. Sin variables propias: el color sale de los tokens.
+ * La lista va arriba (lo que ya sostiene) y la captura abajo; al arrastrar un archivo encima, todo
+ * el panel lo recibe (`data-over`).
+ */
+
+nx-evidence {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  color: var(--nx-foreground);
+  font: 13.5px/1.45 var(--nx-font-sans);
+
+  & *,
+  & *::before {
+    box-sizing: border-box;
+  }
+  & [hidden] {
+    display: none !important;
+  }
+  & :focus-visible {
+    outline: 2px solid var(--nx-ring);
+    outline-offset: 1px;
+  }
+  & button,
+  & input,
+  & textarea {
+    font: inherit;
+    color: inherit;
+  }
+}
+nx-evidence[data-over] {
+  outline: 2px dashed var(--nx-primary);
+  outline-offset: 4px;
+  border-radius: var(--nx-radius-md);
+}
+.nx-evidence__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.nx-evidence__head {
+  display: grid;
+  gap: 2px;
+  margin-block-end: 8px;
+}
+.nx-evidence__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.nx-evidence__count {
+  margin-inline-start: 8px;
+  color: var(--nx-text-tertiary);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.nx-evidence__about {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--nx-muted-foreground);
+  font-size: 12.5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.nx-evidence__empty,
+.nx-evidence__status {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--nx-muted-foreground);
+  font-size: 12.5px;
+}
+.nx-evidence__status {
+  font-style: italic;
+}
+
+/* ---------------------------------------------------------------- lista */
+
+.nx-evidence__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nx-evidence__item {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--nx-border);
+  border-radius: var(--nx-radius-md);
+  background: var(--nx-card);
+  &[aria-busy="true"] {
+    opacity: 0.7;
+  }
+}
+.nx-evidence__thumb {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  overflow: hidden;
+  border-radius: var(--nx-radius-sm);
+  background: var(--nx-primary-soft);
+  color: var(--nx-primary-ink);
+  & img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  & .nx-glyph {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}
+.nx-evidence__main {
+  display: grid;
+  gap: 1px;
+  min-inline-size: 0;
+}
+.nx-evidence__text {
+  margin: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.nx-evidence__name,
+.nx-evidence__meta {
+  margin: 0;
+  overflow: hidden;
+  color: var(--nx-muted-foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-evidence__name a {
+  color: var(--nx-primary-ink);
+  font-weight: 550;
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.nx-evidence__meta {
+  color: var(--nx-text-tertiary);
+}
+.nx-evidence__remove,
+.nx-evidence__clear {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--nx-radius-sm);
+  background: none;
+  color: var(--nx-muted-foreground);
+  cursor: pointer;
+  &:hover {
+    background: var(--nx-hover);
+    color: var(--nx-danger);
+  }
+}
+
+/* ---------------------------------------------------------------- captura */
+
+.nx-evidence__add {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--nx-border-subtle);
+}
+.nx-evidence__kinds {
+  display: inline-flex;
+  justify-self: start;
+  padding: 2px;
+  border: 1px solid var(--nx-border);
+  border-radius: var(--nx-radius-md);
+  background: var(--nx-background);
+}
+.nx-evidence__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--nx-radius-sm);
+  background: none;
+  color: var(--nx-muted-foreground);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  & .nx-glyph {
+    inline-size: 14px;
+    block-size: 14px;
+  }
+  &:hover {
+    color: var(--nx-foreground);
+  }
+  &[aria-pressed="true"] {
+    background: var(--nx-card);
+    box-shadow: var(--nx-shadow-raise);
+    color: var(--nx-foreground);
+  }
+}
+.nx-evidence__zone {
+  display: grid;
+  gap: 8px;
+}
+.nx-evidence__drop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px dashed var(--nx-border-strong);
+  border-radius: var(--nx-radius-md);
+  color: var(--nx-muted-foreground);
+  font-size: 12.5px;
+  cursor: pointer;
+  &:hover,
+  &:focus-within {
+    border-color: var(--nx-primary);
+    background: var(--nx-primary-soft);
+  }
+  & strong {
+    color: var(--nx-primary-ink);
+  }
+}
+.nx-evidence__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+.nx-evidence__up {
+  display: grid;
+  place-items: center;
+  color: var(--nx-primary-ink);
+}
+.nx-evidence__lim {
+  color: var(--nx-text-tertiary);
+  font-size: 11.5px;
+}
+.nx-evidence__chosen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--nx-primary-border);
+  border-radius: var(--nx-radius-md);
+  background: var(--nx-primary-soft);
+}
+.nx-evidence__fname {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-evidence__fsize {
+  color: var(--nx-muted-foreground);
+  font-weight: 400;
+}
+.nx-evidence__picker {
+  position: relative;
+}
+.nx-evidence__search,
+.nx-evidence__what {
+  inline-size: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--nx-border-strong);
+  border-radius: var(--nx-radius-sm);
+  background: var(--nx-background);
+  &:focus-visible {
+    outline-offset: 0;
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--nx-danger);
+  }
+}
+.nx-evidence__what {
+  min-block-size: 52px;
+  resize: vertical;
+}
+.nx-evidence__options {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 4px);
+  z-index: 20;
+  max-block-size: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--nx-border);
+  border-radius: var(--nx-radius-md);
+  background: var(--nx-popover);
+  box-shadow: var(--nx-shadow-popover);
+}
+.nx-evidence__option {
+  display: grid;
+  padding: 6px 8px;
+  border-radius: var(--nx-radius-sm);
+  cursor: pointer;
+  &[aria-selected="true"],
+  &:hover {
+    background: var(--nx-hover);
+  }
+}
+.nx-evidence__odetail,
+.nx-evidence__hint {
+  color: var(--nx-muted-foreground);
+  font-size: 12px;
+}
+.nx-evidence__hint {
+  margin: 4px 0 0;
+  &:empty {
+    display: none;
+  }
+}
+.nx-evidence__label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.nx-evidence__error {
+  margin: 0;
+  color: var(--nx-danger);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.nx-evidence__foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.nx-evidence__submit {
+  min-block-size: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--nx-radius-md);
+  background: var(--nx-primary);
+  color: var(--nx-primary-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    background: color-mix(in oklch, var(--nx-primary) 88%, black);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  nx-evidence * {
+    transition: none !important;
+  }
+}

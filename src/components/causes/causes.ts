@@ -225,9 +225,20 @@ export class NxCauses extends Base {
    * `false` si no se puede (solo lectura, la rama llegó a `max-depth`, no existe).
    */
   draftChild(parentId: string, question?: string): boolean {
+    return this.#draftAt(this.#idx.byId.has(parentId) ? `n:${parentId}` : `c:${parentId}`, question);
+  }
+
+  /**
+   * El borrador por la CLAVE de la tarjeta (`n:<id>` o `c:<id>`), que dice si es un nodo o una
+   * categoría. La interfaz entra por aquí: un nodo y una categoría pueden tener el mismo `id` (el
+   * servidor los numera aparte), y «Abrir rama» en la categoría 2 abría el borrador bajo el NODO 2,
+   * en otra categoría. `draftChild(id)` es la API pública y resuelve primero un nodo.
+   */
+  #draftAt(key: string, question?: string): boolean {
     if (this.readonly || this.disabled) return false;
     const L = this.#labels;
-    const node = this.#idx.byId.get(parentId);
+    const id = key.slice(2);
+    const node = key.startsWith("n:") ? this.#idx.byId.get(id) : undefined;
     let d: Draft;
     if (node) {
       if (causeDepth(this.#idx, node.id) >= this.maxDepth) {
@@ -236,7 +247,8 @@ export class NxCauses extends Base {
       }
       d = { parent: node.id, category: node.category, question: typeof question === "string" ? question : nextQuestion(node.answer, L.nextQuestion, resolveLocale(this)), answer: "" };
     } else {
-      const cat = this.#data.categories.find((c) => c.id === parentId);
+      if (!key.startsWith("c:")) return false;
+      const cat = this.#data.categories.find((c) => c.id === id);
       if (!cat || cat.dismissed) return false;
       d = { parent: null, category: cat.id, question: typeof question === "string" ? question : (cat.prompt ?? fill(L.firstQuestion, { category: cat.label })), answer: "" };
     }
@@ -868,7 +880,7 @@ export class NxCauses extends Base {
     const node = key.startsWith("n:") ? this.#idx.byId.get(id) : undefined;
     switch (a) {
       case "next":
-        if (node) this.draftChild(node.id);
+        if (node) this.#draftAt(key);
         return;
       case "evidence":
         if (node) this.#emit("evidence", { node: { ...node } });
@@ -883,7 +895,7 @@ export class NxCauses extends Base {
         if (node) void this.#remove(node, origin);
         return;
       case "open":
-        this.draftChild(id);
+        this.#draftAt(key);
         return;
       case "dismiss":
         if (this.readonly || this.disabled) return;
@@ -1042,14 +1054,14 @@ export class NxCauses extends Base {
         if (!plain) return;
         e.preventDefault();
         if (node) return this.#startEdit(node.id);
-        this.draftChild(key.slice(2));
+        this.#draftAt(key);
         return;
       case "Insert":
       case "n":
       case "N":
         if (!plain && e.key !== "Insert") return;
         e.preventDefault();
-        this.draftChild(key.slice(2));
+        this.#draftAt(key);
         return;
       case "r":
       case "R":

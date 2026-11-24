@@ -251,6 +251,51 @@ describe("<nx-causes>: editar en su lugar", () => {
     expect(sel[1]).toBe(el.selected);
     expect(el.causes.nodes.find((n) => n.id === el.selected)?.answer).toBe("El turno no tiene la casilla");
   });
+  it("un nodo y una categoría con el mismo id: «Abrir rama», Enter y N abren el borrador en la CATEGORÍA", async () => {
+    // El servidor numera categorías y porqués aparte: la categoría «2» y el porqué «2» conviven, y
+    // «Abrir rama» en la categoría 2 colgaba el porqué del NODO 2, en otra categoría.
+    const SAME: CausesData = {
+      problem: { title: "El lote salió sin registro" },
+      categories: [
+        { id: "1", label: "Método" },
+        { id: "2", label: "Máquina", prompt: "¿Qué del equipo falló?" },
+      ],
+      nodes: [
+        { id: "1", category: "1", question: "¿Por qué?", answer: "No hay casilla." },
+        { id: "2", parent: "1", category: "1", question: "¿Por qué no hay casilla?", answer: "Nadie revisó el formato." },
+      ],
+    };
+    const ops: CausesOp[] = [];
+    const el = mount("", SAME);
+    el.addEventListener("nx-causes-op", (e) => ops.push(e.detail.op));
+    await tick();
+    const draftOf = () => el.querySelector<HTMLElement>('.nx-causes__card[data-key="d"]');
+    const save = (text: string) => {
+      const a = draftOf()!.querySelector<HTMLTextAreaElement>('[data-f="a"]')!;
+      a.value = text;
+      a.dispatchEvent(new Event("input", { bubbles: true }));
+      key(a, "Enter", { ctrlKey: true });
+    };
+    btn(card(el, "c:2"), "open")!.click();
+    expect(draftOf()!.querySelector<HTMLInputElement>('[data-f="q"]')!.value).toBe("¿Qué del equipo falló?");
+    save("El termómetro no se ve");
+    expect(ops.at(-1)).toEqual({ op: "add", category: "2", answer: "El termómetro no se ve", question: "¿Qué del equipo falló?" });
+    // Por teclado, sobre la tarjeta de la categoría.
+    el.select(null);
+    key(item(el, "c:2"), "Enter");
+    expect(draftOf()).toBeTruthy();
+    save("Sin calibrar");
+    expect(ops.at(-1)).toMatchObject({ op: "add", category: "2" });
+    expect(ops.at(-1)).not.toHaveProperty("parent");
+    key(item(el, "c:2"), "n");
+    save("Sin repuesto");
+    expect(ops.at(-1)).toMatchObject({ op: "add", category: "2" });
+    expect(ops.at(-1)).not.toHaveProperty("parent");
+    // La API pública sigue resolviendo primero el nodo: draftChild("2") es el hijo del porqué 2.
+    el.draftChild("2");
+    save("Nadie es dueño");
+    expect(ops.at(-1)).toMatchObject({ op: "add", parent: "2", category: "1" });
+  });
   it("el primer porqué de una categoría usa su prompt; Esc cancela el borrador", async () => {
     const el = mount();
     await tick();

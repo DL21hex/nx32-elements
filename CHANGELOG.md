@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.32.2 — 2026-11-24
+
+- **`<nx-causes>`: «Abrir rama» abre el borrador en SU categoría aunque un porqué tenga el mismo
+  `id`.** Un servidor numera categorías y porqués aparte, así que la categoría «2» y el porqué «2»
+  conviven, y el botón —igual que Enter y N sobre la categoría— resolvía primero el nodo: el porqué
+  nuevo quedaba colgado de otro, en otra categoría. La interfaz abre ahora el borrador por la clave de
+  la tarjeta (nodo o categoría); `draftChild(id)`, la API pública, sigue resolviendo primero un nodo.
+
 ## 0.32.1 — 2026-11-24
 
 - **`<nx-causes>` avisa el porqué que deja enfocado una operación.** Al guardar un porqué nuevo, el

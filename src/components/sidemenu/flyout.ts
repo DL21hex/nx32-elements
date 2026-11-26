@@ -32,7 +32,7 @@ export interface ChildPanelOptions {
   /** Tab o Escape dentro del panel. */
   onClose?: (key: string) => void;
   /** Hasta cuántas columnas puede usar: el flotante, 2 (con muchos hijos las reparte solo,
-   *  `panelColumns`); el drill-down del drawer, 1. */
+   *  `panelColumns`, y con menos, si una sola no cabe: `fit`); el drill-down del drawer, 1. */
   maxColumns?: 1 | 2;
 }
 
@@ -45,7 +45,11 @@ export interface ChildPanel {
   /** Deja a la vista la opción activa. Se llama cuando el panel ya es visible. */
   revealActive(): void;
   /** Las columnas en que quedó la lista (1 o 2). Con 2, el host ensancha el flotante. */
-  columns: number;
+  readonly columns: number;
+  /** Con el panel ya pintado: si va en una columna, puede usar dos y la lista no cabe en su alto
+   *  sin desplazarse, la reparte en dos (las mismas opciones, el foco no se mueve). Devuelve si
+   *  cambió: entonces el host ensancha el flotante. */
+  fit(): boolean;
 }
 
 export function renderChildPanel(o: ChildPanelOptions): ChildPanel {
@@ -145,33 +149,53 @@ export function renderChildPanel(o: ChildPanelOptions): ChildPanel {
   };
 
   const { work, utilities } = splitUtility(children);
-  const groups: HTMLElement[] = [];
-  let gi = 0;
-  let lastHead: string | null = null;
-  // En el orden del documento: la primera columna entera y luego la segunda. Así las flechas y los ids
-  // de las opciones siguen el orden de lectura.
-  const columns = panelColumns(groupBySection(work), o.maxColumns ?? 1).map((col) =>
-    col.map((g) => {
-      const opts = g.items.map((c) => option(c, false));
-      let box: HTMLElement;
-      if (!g.label) box = h("div", { role: "group" }, ...opts);
-      // La continuación de una sección partida no repite el título, pero se sigue llamando igual.
-      else if (g.cont && lastHead) box = h("div", { role: "group", "aria-labelledby": lastHead }, ...opts);
-      else {
-        const hid = `${o.idPrefix}-g${gi++}`;
-        lastHead = hid;
-        box = h("div", { role: "group", "aria-labelledby": hid }, h("div", { id: hid, class: "nx-panel__section" }, g.label), ...opts);
-      }
-      groups.push(box);
-      return box;
-    }),
-  );
-  const cols = columns.length > 1 ? columns.map((col) => h("div", { class: "nx-panel__col", role: "none" }, ...col)) : [];
-  if (cols.length) {
-    scroller.classList.add("nx-panel__scroll--cols");
-    scroller.append(...cols);
-  } else scroller.append(...groups);
+  const sections = groupBySection(work);
+  // Las opciones se crean una vez y en el orden de lectura (sección por sección, luego los chips): así
+  // sus ids y las flechas siguen ese orden, en una columna o en dos, y repartirlas otra vez (`fit`)
+  // solo las cambia de caja.
+  const optionOf = new Map<MenuItem, HTMLElement>();
+  for (const g of sections) for (const c of g.items) optionOf.set(c, option(c, false));
   utils.append(...utilities.map((c) => option(c, true)));
+  let groups: HTMLElement[] = [];
+  let cols: HTMLElement[] = [];
+
+  /** Pone las secciones en la lista, en una columna o en dos (`panelColumns`), y dice en cuántas. */
+  const arrange = (max: 1 | 2, minChildren?: number): number => {
+    let gi = 0;
+    let lastHead: string | null = null;
+    groups = [];
+    // En el orden del documento: la primera columna entera y luego la segunda.
+    const columns = panelColumns(sections, max, minChildren).map((col) =>
+      col.map((g) => {
+        const opts = g.items.map((c) => optionOf.get(c)!);
+        let box: HTMLElement;
+        if (!g.label) box = h("div", { role: "group" }, ...opts);
+        // La continuación de una sección partida no repite el título, pero se sigue llamando igual.
+        else if (g.cont && lastHead) box = h("div", { role: "group", "aria-labelledby": lastHead }, ...opts);
+        else {
+          const hid = `${o.idPrefix}-g${gi++}`;
+          lastHead = hid;
+          box = h("div", { role: "group", "aria-labelledby": hid }, h("div", { id: hid, class: "nx-panel__section" }, g.label), ...opts);
+        }
+        groups.push(box);
+        return box;
+      }),
+    );
+    cols = columns.length > 1 ? columns.map((col) => h("div", { class: "nx-panel__col", role: "none" }, ...col)) : [];
+    scroller.classList.toggle("nx-panel__scroll--cols", cols.length > 0);
+    scroller.replaceChildren(...(cols.length ? cols : groups));
+    return columns.length;
+  };
+  let columnCount = arrange(o.maxColumns ?? 1);
+
+  /** Esconde las cajas que se quedaron sin una opción visible. */
+  const hideEmpty = () => {
+    const shown = (box: Element) => !!box.querySelector('[role="option"]:not([hidden])');
+    for (const g of groups) g.hidden = !shown(g);
+    // Una columna que se quedó sin nada desaparece: la otra toma todo el ancho.
+    for (const c of cols) c.hidden = !shown(c);
+    utils.hidden = !shown(utils);
+  };
 
   /** Muestra lo que coincide con la consulta y oculta el resto (no lo recrea). Con algo escrito,
    *  la primera queda resaltada: Enter la elige sin pasar por ↓. */
@@ -184,11 +208,7 @@ export function renderChildPanel(o: ChildPanelOptions): ChildPanel {
       el.hidden = !!q && !folded.get(el)!.includes(q);
       return !el.hidden;
     });
-    const shown = (box: Element) => !!box.querySelector('[role="option"]:not([hidden])');
-    for (const g of groups) g.hidden = !shown(g);
-    // Una columna que se quedó sin nada desaparece: la otra toma todo el ancho.
-    for (const c of cols) c.hidden = !shown(c);
-    utils.hidden = !shown(utils);
+    hideEmpty();
     empty.hidden = flat.length > 0;
     if (q && flat.length) highlight(0, false);
   };
@@ -244,6 +264,18 @@ export function renderChildPanel(o: ChildPanelOptions): ChildPanel {
     input,
     focusEl,
     revealActive: () => flat.find((f) => f.hasAttribute("aria-current"))?.scrollIntoView({ block: "nearest" }),
-    columns: columns.length,
+    get columns() {
+      return columnCount;
+    },
+    fit() {
+      // Ya pintado se sabe lo que la cuenta de hijos no dice: si la lista se desplaza en su alto
+      // (títulos de sección, chips del pie, filas con descripción, una ventana baja).
+      if (columnCount > 1 || (o.maxColumns ?? 1) < 2 || listbox.scrollHeight <= listbox.clientHeight + 1) return false;
+      const n = arrange(2, 0);
+      if (n < 2) return false;
+      columnCount = n;
+      hideEmpty();
+      return true;
+    },
   };
 }

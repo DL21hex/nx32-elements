@@ -263,7 +263,8 @@ nx-sidemenu[collapsed]:not([collapsed="false"], [popover]) {
   font-size: 13px;
   line-height: 1.35;
 }
-/* Con muchos hijos la lista va en dos columnas (`panelColumns`) y el flotante se ensancha. */
+/* Con muchos hijos, o con los que no caben en una, la lista va en dos columnas (`panelColumns`,
+   `ChildPanel.fit`) y el flotante se ensancha. */
 .nx-flyout--wide {
   container: nx-flyout / inline-size;
   inline-size: var(--nx-flyout-width-wide, 520px);

@@ -149,3 +149,53 @@ test("Tab desde el buscador del flotante lo cierra y sigue desde su padre", asyn
   await expect(search).toBeHidden();
   await expect(menu.getByRole("button", { name: "Inventario" })).toBeFocused();
 });
+
+test("con menos de 12 hijos que no caben en una columna, el flotante usa dos y no se desplaza; si caben, una", async ({ page }) => {
+  await open(page, "#/sidemenu");
+  const menu = page.locator("#stage-menu nx-sidemenu");
+  // El SIG de nx32 antes de tener 12 pantallas: el Panel suelto, nueve en cuatro secciones y un chip.
+  const sig = (children: [string, string | null][]) => ({
+    id: "sig",
+    label: "SIG",
+    icon: "shield",
+    children: [
+      ...children.map(([label, section]) => ({ id: label, label, href: `#/sig/${label}`, icon: "file-text", ...(section ? { section } : {}) })),
+      { id: "conf", label: "Configuración", href: "#/sig/conf", icon: "settings", utility: true },
+    ],
+  });
+  const ten: [string, string | null][] = [
+    ["Panel", null],
+    ["Contexto", "Contexto y riesgos"],
+    ["Riesgos", "Contexto y riesgos"],
+    ["Documentos", "Información documentada"],
+    ["Solicitudes", "Información documentada"],
+    ["Listado Maestro", "Información documentada"],
+    ["Indicadores", "Evaluación del desempeño"],
+    ["Auditorías", "Evaluación del desempeño"],
+    ["Hallazgos", "Mejora"],
+    ["Seguimiento", "Mejora"],
+  ];
+  const openSig = async (children: [string, string | null][]) => {
+    await menu.evaluate((el, item) => ((el as unknown as { items: unknown[] }).items = [item]), sig(children));
+    await frames(page);
+    await menu.getByRole("button", { name: "SIG" }).click();
+    await frames(page);
+    const fly = menu.locator(".nx-flyout:popover-open");
+    const list = fly.locator(".nx-panel__list");
+    const scrolls = await list.evaluate((l) => l.scrollHeight > l.clientHeight + 1);
+    return { fly, scrolls };
+  };
+
+  const wide = await openSig(ten);
+  await expect(wide.fly).toHaveClass(/nx-flyout--wide/);
+  await expect(wide.fly.locator(".nx-panel__col")).toHaveCount(2);
+  expect(wide.scrolls).toBe(false);
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  // Lo que ve quien no es del equipo SIG: siete pantallas en tres secciones caben en una columna.
+  const narrow = await openSig(ten.filter(([label]) => !["Contexto", "Riesgos", "Listado Maestro"].includes(label)));
+  await expect(narrow.fly).not.toHaveClass(/nx-flyout--wide/);
+  await expect(narrow.fly.locator(".nx-panel__col")).toHaveCount(0);
+  expect(narrow.scrolls).toBe(false);
+});

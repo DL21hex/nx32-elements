@@ -164,12 +164,20 @@ describe("panelColumns", () => {
       return Array.from({ length: n }, (_, i) => ({ id: `${si}.${i}`, label: `Hijo ${si}.${i}`, ...(label ? { section: label } : {}) }));
     });
   /** Cada columna como «sección:cantidad», con «+» si continúa la sección partida. */
-  const shape = (items: MenuItem[], max: 1 | 2 = 2) =>
-    panelColumns(groupBySection(items), max).map((col) => col.map((g) => `${g.cont ? "+" : ""}${g.label ?? "—"}:${g.items.length}`));
+  const shape = (items: MenuItem[], max: 1 | 2 = 2, minChildren?: number) =>
+    panelColumns(groupBySection(items), max, minChildren).map((col) => col.map((g) => `${g.cont ? "+" : ""}${g.label ?? "—"}:${g.items.length}`));
 
   it("con menos de 12 hijos, una sola columna aunque haya secciones", () => {
     expect(TWO_COLUMNS_MIN_CHILDREN).toBe(12);
     expect(shape(menu(4, 4, 3))).toEqual([["S0:4", "S1:4", "S2:3"]]);
+  });
+
+  it("con menos de 12 que ya se midió que no caben en una (mínimo 0), dos columnas; con max 1, nunca", () => {
+    // El SIG en nx32: el Panel suelto arriba y nueve pantallas en cuatro secciones.
+    expect(shape(menu([null, 1], 2, 3, 2, 2), 2, 0)).toEqual([["—:1", "S1:2", "S2:3"], ["S3:2", "S4:2"]]);
+    expect(shape(menu(4, 4, 3), 1, 0)).toEqual([["S0:4", "S1:4", "S2:3"]]);
+    // Con un solo hijo no hay dónde cortar.
+    expect(shape(menu(1), 2, 0)).toEqual([["S0:1"]]);
   });
 
   it("con 12 o más, dos columnas con las secciones enteras y en orden, lo más parejas posible", () => {

@@ -338,6 +338,82 @@ describe("<nx-sidemenu> flotante con muchos hijos", () => {
     expect(sections(again)).toEqual(["Personas", "Ingreso y retiro", "Solicitudes"]);
   });
 
+  describe("con menos de 12 que no caben en una columna", () => {
+    // El SIG antes de tener 12: el Panel suelto, nueve pantallas en cuatro secciones y un chip al pie.
+    const SIG: MenuItem = {
+      id: "sig",
+      label: "SIG",
+      children: [
+        { id: "panel", label: "Panel", href: "/sig/panel" },
+        ...["Contexto", "Riesgos"].map(leaf("Contexto y riesgos")),
+        ...["Documentos", "Solicitudes", "Listado Maestro"].map(leaf("Información documentada")),
+        ...["Indicadores", "Auditorías"].map(leaf("Evaluación del desempeño")),
+        ...["Hallazgos", "Seguimiento"].map(leaf("Mejora")),
+        { id: "conf", label: "Configuración", href: "/sig/conf", utility: true },
+      ],
+    };
+    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+    /** happy-dom no hace layout: la lista del panel dice que se desplaza (o no). */
+    const listOverflows = (on: boolean) => {
+      const sized = (el: Element, h: number) => (on && el.classList?.contains("nx-panel__list") ? h : 0);
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get(this: Element) { return sized(this, 520); } });
+      Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get(this: Element) { return sized(this, 440); } });
+    };
+    afterEach(() => {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+    });
+
+    it("ya pintado pasa a dos columnas y se ensancha; el foco, los ids y las flechas siguen en orden", async () => {
+      listOverflows(true);
+      const { fly } = await mountTH([SIG]);
+      fly.showPopover();
+      const input = fly.querySelector<HTMLInputElement>("input")!;
+      const ids = [...fly.querySelectorAll('[role="option"]')].map((o) => o.id);
+      expect(fly.querySelector(".nx-panel__col")).toBeNull();
+      input.focus();
+      await frame();
+      await flush();
+      expect(fly.classList.contains("nx-flyout--wide")).toBe(true);
+      const cols = [...fly.querySelectorAll(".nx-panel__col")];
+      expect(cols.map(sections)).toEqual([
+        ["Contexto y riesgos", "Información documentada"],
+        ["Evaluación del desempeño", "Mejora"],
+      ]);
+      // Las mismas opciones (no se recrean), en el mismo orden; el buscador conserva el foco.
+      expect([...fly.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual(ids);
+      expect(document.activeElement).toBe(input);
+      expect([...fly.querySelectorAll(".nx-panel__utils .nx-panel__label")].map((c) => c.textContent)).toEqual(["Configuración"]);
+      press(input, "ArrowDown", 7);
+      expect(highlighted(fly)).toBe("Indicadores");
+      // Filtrar sigue escondiendo la columna que se queda sin nada.
+      type(input, "hallaz");
+      expect((cols[0] as HTMLElement).hidden).toBe(true);
+      expect(highlighted(fly)).toBe("Hallazgos");
+    });
+
+    it("si cabe, se queda en una columna", async () => {
+      listOverflows(false);
+      const { fly } = await mountTH([SIG]);
+      fly.showPopover();
+      await frame();
+      await flush();
+      expect(fly.classList.contains("nx-flyout--wide")).toBe(false);
+      expect(fly.querySelector(".nx-panel__col")).toBeNull();
+    });
+
+    it("el drill-down del drawer no se reparte aunque se desplace", async () => {
+      listOverflows(true);
+      setWidth(500);
+      const { el } = await mountTH([SIG]);
+      el.show();
+      el.querySelector<HTMLButtonElement>("[data-nx-drill]")!.click();
+      await frame();
+      await flush();
+      expect(el.querySelector(".nx-sidemenu__drill .nx-panel__col")).toBeNull();
+    });
+  });
+
   it("el drill-down del drawer se queda en una columna", async () => {
     setWidth(500);
     const { el } = await mountTH();

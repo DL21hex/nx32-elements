@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.32.3 — 2026-11-26
+
+- **`<nx-sidemenu>`: el panel flotante pasa a dos columnas también con menos de 12 hijos, si en
+  una no cabe.** La regla contaba hijos y suponía que con menos de 12 una sola columna cabía en su
+  alto (`min(60vh, 440px)`) aun con títulos de sección. No es así: diez hijos en cuatro secciones, con
+  los chips del pie, ya se pasan, y el panel salía angosto, con barra de desplazamiento y el último
+  hijo escondido. Ahora, en el primer frame (antes de pintarse), si la lista en una columna se
+  desplaza, se reparte en dos con el mismo criterio de siempre y el flotante se ensancha. Las
+  opciones no se recrean: el foco, los ids y el orden de las flechas no cambian. Con 12 o más sigue
+  yendo en dos sin medir nada, y el drill-down del drawer sigue en una. `panelColumns(groups, max,
+  minChildren?)` recibe el mínimo de hijos (por defecto `TWO_COLUMNS_MIN_CHILDREN`).
+
 ## 0.32.2 — 2026-11-24
 
 - **`<nx-causes>`: «Abrir rama» abre el borrador en SU categoría aunque un porqué tenga el mismo

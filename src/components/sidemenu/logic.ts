@@ -44,8 +44,10 @@ export function groupBySection<T extends { section?: string }>(items: readonly T
   return [...groups].map(([label, list]) => ({ label: label || null, items: list }));
 }
 
-/** Desde cuántos hijos (sin contar los chips del pie) el panel flotante va en dos columnas. Con menos,
- *  una sola columna cabe en su alto (440 px) sin desplazarse, aun con títulos de sección. */
+/** Desde cuántos hijos (sin contar los chips del pie) el panel flotante va en dos columnas sin medir
+ *  nada. Con menos también, si una sola columna no cabe en su alto (`min(60vh, 440px)`) sin
+ *  desplazarse: diez hijos en cuatro secciones, con los chips del pie, ya no caben. Eso solo se sabe
+ *  con el panel pintado, y lo decide `ChildPanel.fit` (flyout.ts). */
 export const TWO_COLUMNS_MIN_CHILDREN = 12;
 
 /** Un grupo dentro de una columna. `cont`: sigue al grupo con el que termina la columna anterior
@@ -63,16 +65,21 @@ const HEADER_WEIGHT = 0.8;
 const SPLIT_PENALTY = 2;
 
 /**
- * Reparte los grupos del panel en columnas. Con `max` 1, o con menos de `TWO_COLUMNS_MIN_CHILDREN`
- * hijos, una sola. Si no, dos que se leen en orden (la primera, de arriba abajo, y luego la segunda),
+ * Reparte los grupos del panel en columnas. Con `max` 1, o con menos de `minChildren` hijos
+ * (`TWO_COLUMNS_MIN_CHILDREN` si no se dice; 0 cuando ya se midió que una sola no cabe), una sola. Si
+ * no, dos que se leen en orden (la primera, de arriba abajo, y luego la segunda),
  * cortadas donde las alturas quedan más parejas. El corte cae entre secciones; solo parte una sección
  * (la segunda columna la continúa sin repetir el título) si así se evita un desbalance de más de dos
  * filas, como una sección enorme junto a otra corta. Sin secciones, la lista se parte por la mitad.
  */
-export function panelColumns<T extends { description?: unknown }>(groups: readonly MenuGroup<T>[], max: 1 | 2): PanelGroup<T>[][] {
+export function panelColumns<T extends { description?: unknown }>(
+  groups: readonly MenuGroup<T>[],
+  max: 1 | 2,
+  minChildren = TWO_COLUMNS_MIN_CHILDREN,
+): PanelGroup<T>[][] {
   const whole = groups.map((g) => ({ ...g, cont: false }));
   const count = groups.reduce((n, g) => n + g.items.length, 0);
-  if (max < 2 || count < TWO_COLUMNS_MIN_CHILDREN) return [whole];
+  if (max < 2 || count < minChildren) return [whole];
 
   const weights = groups.map((g) => g.items.map(rowWeight));
   const total = groups.reduce((n, g, gi) => n + (g.label ? HEADER_WEIGHT : 0) + weights[gi].reduce((a, b) => a + b, 0), 0);

@@ -456,15 +456,18 @@ export class NxSidemenu extends Base {
       autofocus: matchMedia(FINE_POINTER).matches,
       // Tab no se atrapa: cierra (el foco vuelve al disparador) y sigue su camino.
       onClose: (k) => k === "Tab" && fly.hidePopover(),
-      // Con muchos hijos, dos columnas (el drill-down del drawer se queda en una).
+      // Con muchos hijos, o con los que no caben en una, dos columnas (el drill-down del drawer se
+      // queda en una).
       maxColumns: 2,
     });
     fly.classList.toggle("nx-flyout--wide", panel.columns > 1);
     fly.replaceChildren(panel.el);
     this.#place(fly, trigger, false);
     this.#track(fly, trigger);
-    // El primer frame ya mide el panel: se ajusta a la ventana antes de pintarse.
+    // El primer frame ya mide el panel: si en una columna se desplaza, pasa a dos (y se ensancha), y
+    // se ajusta a la ventana, todo antes de pintarse.
     requestAnimationFrame(() => {
+      if (panel.fit()) fly.classList.add("nx-flyout--wide");
       this.#place(fly, trigger, true);
       panel.revealActive();
     });

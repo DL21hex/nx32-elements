@@ -46,6 +46,7 @@ import {
   knowsAllValues,
   matrixCells,
   normalizer,
+  searchableText,
   num,
   parseInput,
   parseTSV,
@@ -96,6 +97,7 @@ export const GRID_LABELS: GridLabels = {
   search: "Buscar",
   searchTable: "Buscar en la tabla",
   clearSearch: "Borrar la búsqueda",
+  searchMinChars: "Escribe al menos {n} letras",
   more: "Ver {n} más",
   less: "Ver menos",
   empty: "Ninguna fila coincide con los filtros",
@@ -588,7 +590,7 @@ export class NxGrid extends Base {
    *  el título (`heading`); sin los dos, la tabla no tiene nombre: una tabla que es la página y cuyo
    *  título pone la cabecera (`segments`) lo trae aquí («Empleados»). */
   declare label: string | null;
-  static observedAttributes = ["label", "timeout", "columns", "rows", "filters", "labels", "presets", "actions", "source", "client-max", "client-only", "group-by", "facets-open", "height", "heading", "heading-icon", "heading-level", "segments", "locale", "selectable", "views-storage", "top-scrollbar", "row-key", "accents", "matrix", "layout", "no-group", "narrow"];
+  static observedAttributes = ["label", "timeout", "columns", "rows", "filters", "labels", "presets", "actions", "source", "client-max", "client-only", "group-by", "facets-open", "height", "heading", "heading-icon", "heading-level", "segments", "locale", "selectable", "views-storage", "top-scrollbar", "row-key", "accents", "search-min-chars", "matrix", "layout", "no-group", "narrow"];
 
   #uid = `nx-grid${++uid}`;
   #labels: GridLabels = GRID_LABELS;
@@ -772,6 +774,8 @@ export class NxGrid extends Base {
   // Nodos.
   #searchInput?: HTMLInputElement;
   #searchClear?: HTMLButtonElement;
+  /** «Escribe al menos N letras», dentro de la caja, con `search-min-chars`. */
+  #searchHint?: HTMLElement;
   #viewsBtn?: HTMLButtonElement;
   #colsBtn?: HTMLButtonElement;
   #facetBtn?: HTMLButtonElement;
@@ -966,7 +970,7 @@ export class NxGrid extends Base {
     clearTimeout(this.#searchWait);
     this.#typing = false;
     this.#paintSearch();
-    const q = normalizer(this.accents)(this.#search.trim());
+    const q = normalizer(this.accents)(this.#searchable());
     if (q === this.#q) return;
     this.#q = q;
     this.#refilter(true);
@@ -1099,6 +1103,21 @@ export class NxGrid extends Base {
   }
   set accents(v: GridAccents | null | undefined) {
     this.#attr("accents", v === "exact" ? "exact" : null);
+  }
+  /** Las letras que necesita una palabra de «Buscar en la tabla» para buscar (`search-min-chars`; 0, sin
+   *  mínimo). Las más cortas no cuentan: «m» no filtra nada todavía, «maría de la cruz» busca «maría
+   *  cruz» y «maría pe» lo mismo que «maría». Mientras ninguna llega, la caja dice «Escribe al menos N
+   *  letras» y con `source` no se pide nada: una o dos letras casan con casi todo y al servidor le
+   *  cuestan lo mismo que una búsqueda que filtra. Vale en los dos modos, así la tabla encuentra lo
+   *  mismo con `source` que con todas las filas aquí; el servidor tiene que ignorar esas palabras con
+   *  la misma regla (`searchableText`). */
+  get searchMinChars(): number {
+    const n = Math.floor(Number(this.getAttribute("search-min-chars")));
+    return Number.isFinite(n) && n > 1 ? Math.min(n, 10) : 0;
+  }
+  set searchMinChars(v: number | null | undefined) {
+    const n = Math.floor(Number(v));
+    this.#attr("search-min-chars", Number.isFinite(n) && n > 1 ? String(Math.min(n, 10)) : null);
   }
   /** El nivel del título (`heading`): 2 por defecto; 1 si es el de la página. */
   get headingLevel(): number {
@@ -1501,7 +1520,7 @@ export class NxGrid extends Base {
    *  ningún valor del que dependen el orden, los filtros, las facetas, los atajos, los totales o las
    *  barras (con una búsqueda, cualquier columna puede sacarla; con la matriz, cualquier cruce). */
   #keepsAggregates(old: GridRow, next: GridRow): boolean {
-    if (this.#search.trim() || this.layout === "matrix" || !this.#exactHere()) return false;
+    if (this.#searchable() || this.layout === "matrix" || !this.#exactHere()) return false;
     const keys = new Set<string>([...this.#filters.map((f) => f.key), ...this.#facetList.map((f) => f.key), ...Object.keys(this.#totals), ...this.#hist.keys()]);
     if (this.#sort) keys.add(this.#sort.key);
     for (const p of this.#presets) for (const f of p.filters ?? []) keys.add(f.key);
@@ -1703,7 +1722,16 @@ export class NxGrid extends Base {
       if ((old === "exact") === (value === "exact")) return;
       this.#forgetText();
       this.#presetN.clear();
-      this.#q = normalizer(this.accents)(this.#search.trim());
+      this.#q = normalizer(this.accents)(this.#searchable());
+      if (this.#built) this.#refilter(true);
+      return;
+    }
+    // `search-min-chars`: lo que cuenta de lo escrito cambia; se busca de nuevo solo si cambió.
+    if (name === "search-min-chars") {
+      const q = normalizer(this.accents)(this.#searchable());
+      this.#paintHint(this.#searchInput?.value ?? this.#search);
+      if (q === this.#q) return;
+      this.#q = q;
       if (this.#built) this.#refilter(true);
       return;
     }
@@ -2017,7 +2045,8 @@ export class NxGrid extends Base {
 
   /** La consulta de ahora (orden, filtros y búsqueda). */
   #query(): { sort: GridSort | null; filters: GridFilter[]; search?: string } {
-    return { sort: this.#sort, filters: this.#filters, ...(this.#search.trim() ? { search: this.#search.trim() } : {}) };
+    const search = this.#searchable();
+    return { sort: this.#sort, filters: this.#filters, ...(search ? { search } : {}) };
   }
 
   async #request(offset: number, limit: number, q: { sort: GridSort | null; filters: GridFilter[]; search?: string } = this.#query(), signal?: AbortSignal, extra?: Record<string, unknown>): Promise<GridPage | null> {
@@ -2788,9 +2817,11 @@ export class NxGrid extends Base {
     // Buscar en la tabla: mientras se escribe (un momento después de la última tecla), o con Enter.
     const input = (this.#searchInput = h("input", { type: "search", class: "nx-grid__search-input", autocomplete: "off", spellcheck: "false", enterkeyhint: "search" }));
     const clear = (this.#searchClear = h("button", { type: "button", class: "nx-grid__search-clear", hidden: true }, glyph(X)));
-    const search = h("div", { class: "nx-grid__search", role: "search", "data-nx-ephemeral": "" }, glyph("search"), input, clear);
+    const hint = (this.#searchHint = h("span", { class: "nx-grid__search-hint", hidden: true, "aria-live": "polite" }));
+    const search = h("div", { class: "nx-grid__search", role: "search", "data-nx-ephemeral": "" }, glyph("search"), input, hint, clear);
     input.addEventListener("input", () => {
       clear.hidden = !input.value;
+      this.#paintHint(input.value);
       this.#typing = true;
       clearTimeout(this.#searchWait);
       this.#searchWait = setTimeout(() => (this.search = input.value), this.#server ? SERVER_WAIT : 150);
@@ -3533,7 +3564,7 @@ export class NxGrid extends Base {
         .join(", "),
     }));
     // La búsqueda también se puede quitar (su botón lleva la clave vacía).
-    if (this.#q) opts.push({ key: "", n: applyFilters(this.#all, this.#filters, this.accents).length, what: `«${this.#search.trim()}»` });
+    if (this.#q) opts.push({ key: "", n: applyFilters(this.#all, this.#filters, this.accents).length, what: `«${this.#searchable()}»` });
     const top = opts
       .filter((x) => x.n > 0)
       .sort((a, b) => b.n - a.n)
@@ -3557,6 +3588,22 @@ export class NxGrid extends Base {
     if (!this.#searchInput || this.#typing) return;
     if (this.#searchInput.value !== this.#search) this.#searchInput.value = this.#search;
     this.#searchClear!.hidden = !this.#search;
+    this.#paintHint(this.#search);
+  }
+
+  /** Lo escrito que cuenta para buscar: sin las palabras más cortas que `search-min-chars`. */
+  #searchable(text: string = this.#search): string {
+    return searchableText(text, this.searchMinChars);
+  }
+
+  /** El aviso de la caja: solo si hay algo escrito y ninguna palabra llega al mínimo. */
+  #paintHint(text: string): void {
+    const hint = this.#searchHint;
+    if (!hint) return;
+    const min = this.searchMinChars;
+    const show = min > 1 && !!text.trim() && !this.#searchable(text);
+    hint.hidden = !show;
+    hint.textContent = show ? this.#labels.searchMinChars.replace("{n}", String(min)) : "";
   }
 
   #chipText(f: GridFilter): string {

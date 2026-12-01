@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.33.0 — 2026-12-01
+
+- **`<nx-grid search-min-chars>`: un mínimo de letras para buscar.** Con `search-min-chars="3"`
+  (`grid.searchMinChars`, `searchMinChars` en Solid) las palabras más cortas de «Buscar en la tabla»
+  no cuentan: «m» no filtra todavía, «maría de la cruz» busca «maría cruz» y «maría pe» busca lo
+  mismo que «maría», así que no se vuelve a pedir. Mientras ninguna palabra llega al mínimo, la caja
+  dice «Escribe al menos 3 letras» (`labels.searchMinChars`, con `{n}`; `aria-live="polite"`) y con
+  `source` no sale ninguna petición; la que sale manda en `search` sólo las palabras que cuentan. Para
+  tablas en el servidor donde una o dos letras casan con casi todo y cuestan un recorrido entero de la
+  base (en nx32, Empleados: una letra costaba lo mismo que un nombre). Rige igual con todas las filas
+  en el navegador. `searchableText(texto, min)` aplica la regla y se exporta para el servidor. Sin el
+  atributo, nada cambia.
+
 ## 0.32.3 — 2026-11-26
 
 - **`<nx-sidemenu>`: el panel flotante pasa a dos columnas también con menos de 12 hijos, si en

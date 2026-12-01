@@ -89,6 +89,15 @@ export function parseInput(text: string, c: GridColumn, f: NxFormat = nxFormat()
  *  pasan siempre por la misma. */
 export const normalizer = (accents: GridAccents = "fold"): ((s: string) => string) => (accents === "exact" ? matchText : foldText);
 
+/** Lo escrito en «Buscar en la tabla» sin las palabras más cortas que `min` letras (`search-min-chars`),
+ *  tal como se escribió, con un espacio entre palabras: «maría de la cruz» con 3 → «maría cruz»; «ma»
+ *  → «». Se cuentan letras, no unidades de UTF-16 («ñu» son dos). Con `min` menor que 2 no quita
+ *  nada. Es lo que la tabla busca y lo que le manda al servidor (`search`). */
+export function searchableText(text: string, min: number): string {
+  const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
+  return (min > 1 ? words.filter((w) => [...w].length >= min) : words).join(" ");
+}
+
 /** Lo que «Buscar en la tabla» mira de una fila: el texto que se ve en cada columna y, en números y
  *  fechas, también el valor sin formato («8000000», «2026-03»), sin tildes ni mayúsculas (o con sus
  *  tildes, con `accents` en `"exact"`). Un salto de línea separa las columnas: lo buscado no puede

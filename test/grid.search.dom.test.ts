@@ -199,3 +199,87 @@ describe("Buscar en la tabla", () => {
     expect(box(el).value).toBe("DIEG");
   });
 });
+
+describe("Buscar en la tabla con `search-min-chars`", () => {
+  const hint = (el: NxGrid) => el.querySelector<HTMLElement>(".nx-grid__search-hint")!;
+
+  it("una palabra más corta no busca y la caja lo dice; al llegar al mínimo, busca", () => {
+    const el = mount('search-min-chars="3"');
+    expect(el.searchMinChars).toBe(3);
+    type(el, "ac");
+    expect(shown(el)).toHaveLength(4);
+    expect(hint(el).hidden).toBe(false);
+    expect(hint(el).textContent).toBe("Escribe al menos 3 letras");
+    expect(hint(el).getAttribute("aria-live")).toBe("polite");
+    type(el, "ace");
+    expect(shown(el)).toEqual(["OC-1", "OC-3"]);
+    expect(hint(el).hidden).toBe(true);
+  });
+
+  it("las palabras cortas no cuentan aunque haya otras: «oc 3» no filtra, «aceros 1» busca «aceros»", () => {
+    const el = mount('search-min-chars="3"');
+    type(el, "aceros 1");
+    expect(shown(el)).toEqual(["OC-1", "OC-3"]);
+    expect(hint(el).hidden).toBe(true);
+    type(el, "oc 3");
+    expect(shown(el)).toHaveLength(4);
+  });
+
+  it("el aviso sale al teclear, sin esperar la pausa, y se va al borrar", () => {
+    const el = mount('search-min-chars="3"');
+    box(el).value = "q";
+    box(el).dispatchEvent(new Event("input", { bubbles: true }));
+    expect(hint(el).hidden).toBe(false);
+    box(el).value = "";
+    box(el).dispatchEvent(new Event("input", { bubbles: true }));
+    expect(hint(el).hidden).toBe(true);
+  });
+
+  it("se cuentan letras: «ñu» son dos", () => {
+    const el = mount('search-min-chars="3"');
+    type(el, "ñu");
+    expect(hint(el).hidden).toBe(false);
+  });
+
+  it("sin el atributo (o con 1) busca desde la primera letra, como siempre", () => {
+    const el = mount();
+    type(el, "8");
+    expect(shown(el)).toEqual(["OC-1"]);
+    expect(hint(el).hidden).toBe(true);
+    el.searchMinChars = 1;
+    expect(el.hasAttribute("search-min-chars")).toBe(false);
+  });
+
+  it("cambiar el mínimo con algo escrito vuelve a buscar", () => {
+    const el = mount();
+    type(el, "ac");
+    expect(shown(el)).toEqual(["OC-1", "OC-3"]);
+    el.searchMinChars = 3;
+    expect(shown(el)).toHaveLength(4);
+    expect(hint(el).hidden).toBe(false);
+  });
+
+  it("con source, no pide nada hasta el mínimo y manda solo las palabras que cuentan", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(init.body as string));
+        return new Response(JSON.stringify({ rows: ROWS, total: 4 }));
+      }),
+    );
+    const el = mount('source="/datos" search-min-chars="3"');
+    await sleep(20);
+    const before = bodies.length;
+    el.search = "ac";
+    await sleep(20);
+    expect(bodies).toHaveLength(before);
+    el.search = "de aceros";
+    await sleep(20);
+    expect(bodies.at(-1)).toMatchObject({ offset: 0, search: "aceros" });
+    const after = bodies.length;
+    el.search = "aceros em";
+    await sleep(20);
+    expect(bodies).toHaveLength(after);
+  });
+});

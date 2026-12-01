@@ -185,6 +185,8 @@ export interface GridLabels {
   search: string;
   searchTable: string;
   clearSearch: string;
+  /** El aviso de la caja con `search-min-chars` (`{n}`: el mínimo). */
+  searchMinChars: string;
   more: string;
   less: string;
   /** Sin filas porque los filtros o la búsqueda no dejan ninguna. */

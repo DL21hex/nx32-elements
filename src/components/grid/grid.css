@@ -467,6 +467,17 @@ a.nx-grid__preset {
     display: none;
   }
 }
+/* «Escribe al menos N letras» (`search-min-chars`): dentro de la caja, a la derecha de lo escrito.
+   Mientras se ve, lo escrito es corto: el campo cede el ancho. */
+.nx-grid__search-hint {
+  flex: none;
+  max-inline-size: 60%;
+  overflow: hidden;
+  color: var(--nx-text-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .nx-grid__search-clear {
   display: grid;
   flex: none;

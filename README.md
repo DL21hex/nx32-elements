@@ -527,6 +527,16 @@ Una tabla de datos que se explora sola:
   con `source`. Rige en «Buscar en la tabla», el «contiene» de una columna (con su muestra y su
   aviso, `labels.containsHintExact`), el buscador de la lista de valores del filtro y el de las
   facetas. Con `source` la búsqueda la hace el servidor: el atributo no la cambia.
+- **Mínimo de letras (`search-min-chars`).** Con `search-min-chars="3"` (propiedad
+  `grid.searchMinChars`; en Solid, `searchMinChars={3}`) una palabra de «Buscar en la tabla» más corta
+  no cuenta: «m» no filtra nada todavía, «maría de la cruz» busca «maría cruz» y «maría pe» lo mismo
+  que «maría». Mientras ninguna palabra llega, la caja dice «Escribe al menos 3 letras»
+  (`labels.searchMinChars`, con `{n}`) y con `source` no se pide nada; lo que se manda como `search`
+  ya va sin esas palabras. Es para una tabla en el servidor donde una o dos letras casan con casi
+  todo y le cuestan a la base un recorrido entero: el servidor tiene que ignorarlas con la misma
+  regla (`searchableText(texto, min)`, que se exporta). Rige también con todas las filas aquí, así
+  la tabla encuentra lo mismo en los dos modos. Se cuentan letras («ñu» son dos); sin el atributo, o
+  con menos de 2, busca desde la primera letra, como siempre.
 - **Filtrar desde una celda.** Clic derecho (o Mayús+F10): «Solo Aceros», «Sin Aceros», «Desde
   $ 5.000.000». Si no queda ninguna fila, la tabla propone qué filtro quitar y cuántas volverían.
 - **Panel de filtros.** Facetas con casillas y conteos, con la misma regla del tablón de nx32:
@@ -951,7 +961,7 @@ lee lo que trae la fila, no `Object`.
 
 | | |
 |---|---|
-| Propiedades / atributos | `columns`, `rows`, `source`, `client-max`, `client-only`, `timeout` (ms; 30.000), `label` (el `aria-label` de la tabla; sin él, `heading`), `filters`, `presets`, `sort`, `search`, `view`, `views-storage`, `views`, `group-by`, `no-group`, `facets-open`, `top-scrollbar`, `narrow` (`list` / `table`), `accents`, `actions`, `height` (px o `fill`), `heading`, `heading-icon`, `heading-level`, `matrix`, `layout`, `row-key`, `filename`, `locale`, `selectable`, `selected`, `labels` |
+| Propiedades / atributos | `columns`, `rows`, `source`, `client-max`, `client-only`, `timeout` (ms; 30.000), `label` (el `aria-label` de la tabla; sin él, `heading`), `filters`, `presets`, `sort`, `search`, `view`, `views-storage`, `views`, `group-by`, `no-group`, `facets-open`, `top-scrollbar`, `narrow` (`list` / `table`), `accents`, `search-min-chars`, `actions`, `height` (px o `fill`), `heading`, `heading-icon`, `heading-level`, `matrix`, `layout`, `row-key`, `filename`, `locale`, `selectable`, `selected`, `labels` |
 | Métodos | `clearFilters()`, `applyFilters(filtros)` (como si los pusiera la persona: emite `nx-grid-filter`; el setter `filters` no emite), `openFilter(key)`, `applyView(id)`, `activeView`, `exportXlsx()`, `removeColumn(key)`, `refresh()`, `patchRow(fila)` → si quedó exacto, `removeRow(id)` → si quedó exacto, `undo()`, `redo()`, `canUndo`, `canRedo`, `save(changes, promesa)` → si se guardó, `pendingSaves` |
 | Solo lectura | `count` (cuántas filas pasan), `selectedRows`, `mode` (`client` / `server`), `shownIds`: los `id` (según `row-key`) de las filas que pasan la búsqueda y los filtros, en el orden en que se ven (agrupada, grupo por grupo, también las de un grupo plegado). Para el «anterior / siguiente» de una ficha abierta desde una fila (`<nx-dialog nav>`) sin repetir los filtros ni el orden en la app. Con `source`, solo los de las filas ya cargadas, en ese orden |
 | Eventos | `nx-grid-filter`, `nx-grid-change` (cancelable), `nx-grid-columns` (`{columns, hidden, widths}`: la persona cambió las columnas visibles o un ancho, o `removeColumn()`), `nx-grid-selection`, `nx-grid-open`, `nx-grid-action` (`{action, id, row}`), `nx-grid-views`, `nx-grid-export` (`{ok, count, filename, layout, error?}`), `nx-grid-error` (`{offset, limit, error, status, message, body, attempt, retrying}`, con `source`), `nx-grid-truncated` (`{shown, total}`: `client-only` recortó lo que mandó el origen), `nx-grid-layout` (`{layout, matrix}`) |

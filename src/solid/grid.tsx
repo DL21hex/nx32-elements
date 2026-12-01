@@ -45,6 +45,9 @@ export interface GridProps extends Omit<JSX.HTMLAttributes<NxGrid>, "onChange" |
    *  tildes ni mayúsculas; `"exact"`, sin mayúsculas pero con sus tildes y su ñ («pena» no
    *  encuentra «PEÑA»), la regla del servidor para datos de un ERP en mayúsculas. */
   accents?: GridAccents;
+  /** Las letras que necesita una palabra de la búsqueda para buscar (`search-min-chars`): las más
+   *  cortas no cuentan y, mientras ninguna llega, la caja lo dice y con `source` no se pide nada. */
+  searchMinChars?: number;
   /** La barra de desplazamiento horizontal también arriba de la tabla (solo si no cabe a lo ancho). Viene encendida: `false` la quita. */
   topScrollbar?: boolean;
   /** Por debajo de 480 px: `"list"` (por omisión) la pinta como lista; `"table"` la deja como tabla. */
@@ -101,7 +104,7 @@ export interface GridProps extends Omit<JSX.HTMLAttributes<NxGrid>, "onChange" |
 }
 
 export function Grid(props: GridProps): JSX.Element {
-  const [local, rest] = splitProps(props, ["columns", "rows", "view", "views", "viewsStorage", "onViews", "source", "clientMax", "clientOnly", "timeout", "label", "filters", "sort", "search", "groupBy", "rowKey", "facetsOpen", "segments", "noGroup", "accents", "topScrollbar", "narrow", "presets", "heading", "headingLevel", "headingIcon", "actions", "height", "filename", "locale", "labels", "matrix", "layout", "onLayout", "onFilter", "onChange", "onColumns", "selectable", "selected", "onSelection", "onOpen", "onAction", "onError", "onTruncated", "onExport", "children"]);
+  const [local, rest] = splitProps(props, ["columns", "rows", "view", "views", "viewsStorage", "onViews", "source", "clientMax", "clientOnly", "timeout", "label", "filters", "sort", "search", "groupBy", "rowKey", "facetsOpen", "segments", "noGroup", "accents", "searchMinChars", "topScrollbar", "narrow", "presets", "heading", "headingLevel", "headingIcon", "actions", "height", "filename", "locale", "labels", "matrix", "layout", "onLayout", "onFilter", "onChange", "onColumns", "selectable", "selected", "onSelection", "onOpen", "onAction", "onError", "onTruncated", "onExport", "children"]);
   // Solo los eventos de esta tabla: no los que suben de otro componente puesto como hijo (`slot="bulk"`).
   const own = <E extends Event>(fn: ((e: E) => void) | undefined) => (e: E) => e.target === e.currentTarget && fn?.(e);
   return (
@@ -109,6 +112,7 @@ export function Grid(props: GridProps): JSX.Element {
       {...rest}
       attr:row-key={local.rowKey}
       attr:accents={local.accents === "exact" ? "exact" : undefined}
+      attr:search-min-chars={local.searchMinChars && local.searchMinChars > 1 ? String(local.searchMinChars) : undefined}
       prop:columns={local.columns}
       prop:rows={local.rows}
       prop:filters={local.filters}

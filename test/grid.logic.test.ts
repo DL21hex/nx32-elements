@@ -385,3 +385,14 @@ describe("«contiene» sobre textos largos", () => {
     expect(applyFilters(changed, [f]).map((r) => r.id)).toEqual(["3"]);
   });
 });
+
+describe("searchableText (`search-min-chars`)", () => {
+  it("quita las palabras más cortas que el mínimo, tal como se escribieron", async () => {
+    const { searchableText } = await import("../src/components/grid/logic");
+    expect(searchableText("María de la Cruz", 3)).toBe("María Cruz");
+    expect(searchableText("  ma  ", 3)).toBe("");
+    expect(searchableText("ñu ñuu", 3)).toBe("ñuu");
+    expect(searchableText("a b", 0)).toBe("a b");
+    expect(searchableText("a  b", 1)).toBe("a b");
+  });
+});

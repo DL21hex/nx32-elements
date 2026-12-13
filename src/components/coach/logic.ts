@@ -21,12 +21,17 @@ export function coachKey(intent: CoachIntent, focus: CoachFocus | null): string 
   return intent === "next" && focus ? `${focus.id}\u0000${focus.answer}` : null;
 }
 
-/** El foco de un nodo del mapa: `{id, question, answer, category, depth, root, evidence}`. `null` si no está. */
+/**
+ * El foco de un nodo del mapa: `{id, question, answer, category, categories, depth, root, evidence}`.
+ * `category` es la primera de sus categorías (`""` en los 5 porqués) y `categories`, todas. `null`
+ * si no está.
+ */
 export function coachFocus(causes: CausesData | null | undefined, id: string | null | undefined): CoachFocus | null {
   if (!causes || !id || !Array.isArray(causes.nodes)) return null;
   const n = causes.nodes.find((x) => x && x.id === id);
   if (!n) return null;
-  return { id: n.id, question: str(n.question), answer: str(n.answer), category: str(n.category), depth: causeDepth(indexCauses(causes), n.id), root: n.root === true, evidence: Math.max(0, Math.floor(Number(n.evidence) || 0)) };
+  const categories = (Array.isArray(n.category) ? n.category : [n.category]).filter((c): c is string => typeof c === "string" && !!c);
+  return { id: n.id, question: str(n.question), answer: str(n.answer), category: categories[0] ?? "", categories, depth: causeDepth(indexCauses(causes), n.id), root: n.root === true, evidence: Math.max(0, Math.floor(Number(n.evidence) || 0)) };
 }
 
 /** La respuesta que se puede pintar: sugerencias con texto (y `id` único), un `kind` conocido (si no, `tip`). */

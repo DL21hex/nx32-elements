@@ -1,8 +1,10 @@
 /*
- * <nx-tabs>. La lista la agrega el componente al final y `order` la sube.
+ * <nx-tabs>. La lista (y el título, y el motivo de una bloqueada) la agrega el componente al final y
+ * `order` la sube.
  * Variables: --nx-tabs-bg (fondo de la lista pegada; en un nx-dialog, el del diálogo)
  *            --nx-sticky-top (dónde se pega; nx-dialog lo pone a la altura de su cabecera)
  */
+@import "../badge/badge.css";
 
 nx-tabs {
   display: flex;
@@ -238,7 +240,9 @@ nx-tabs[orientation="vertical"]:not([data-narrow]) {
   & .nx-tabs__tab:not(:has(.nx-tabs__icon)) .nx-tabs__label {
     grid-column: 1 / 3;
   }
-  & .nx-tabs__count {
+  & .nx-tabs__count,
+  & .nx-tabs__done,
+  & .nx-tabs__lock {
     grid-column: 3;
     grid-row: 1;
   }
@@ -264,6 +268,167 @@ nx-tabs[orientation="vertical"]:not([data-narrow]) {
     overflow: hidden;
     clip-path: none;
     text-overflow: ellipsis;
+  }
+}
+
+/* ---------------------------------------------------------------- completada y bloqueada */
+/* El chulito de una fase completa se ve también en la tira (no solo el punto del estado). */
+.nx-tabs__done {
+  flex: none;
+  inline-size: 15px;
+  block-size: 15px;
+  color: var(--nx-success);
+  stroke-width: 2.5;
+}
+.nx-tabs__lock {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+}
+.nx-tabs__tab[data-locked] {
+  color: var(--nx-muted-foreground);
+  & .nx-tabs__label {
+    font-weight: 450;
+  }
+}
+/* El motivo de la bloqueada, en lugar de su panel. */
+.nx-tabs__locked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 16px;
+  padding: 14px 16px;
+  border: 1px dashed var(--nx-border-strong);
+  border-radius: var(--nx-radius-md);
+  color: var(--nx-muted-foreground);
+  & .nx-glyph {
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+  }
+  & p {
+    margin: 0;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--nx-ring);
+    outline-offset: 2px;
+  }
+}
+nx-dialog > nx-tabs:not(.nx-dialog__head) > .nx-tabs__locked {
+  margin: 20px 20px 4px;
+}
+
+/* ---------------------------------------------------------------- el estado en la tira (show-status) */
+/* La etiqueta arriba y la línea de estado debajo («5 acciones · faltan 2»), con su punto. */
+nx-tabs[show-status]:is(:not([orientation="vertical"]), [data-narrow]) {
+  & .nx-tabs__tab {
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: 6px;
+    row-gap: 1px;
+    block-size: auto;
+    min-block-size: 54px;
+    padding-block: 6px;
+    padding-inline: 10px;
+  }
+  & .nx-tabs__tab[aria-selected="true"]::after {
+    inset-inline: 10px;
+  }
+  & .nx-tabs__status {
+    flex-basis: 100%;
+    color: var(--nx-text-tertiary);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  & .nx-tabs__status[data-tone="warning"] {
+    color: var(--nx-warning-ink);
+  }
+  & .nx-tabs__status[data-tone="danger"] {
+    color: var(--nx-danger);
+  }
+  & .nx-tabs__status-t {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+  }
+}
+
+/* ---------------------------------------------------------------- el título (heading) y plegar */
+/* Arriba de la lista: el título, su píldora y lo que va en gris. Con `collapsible`, el título es un
+   botón con su flecha; plegadas (`data-folded`), solo queda el título. Así se apilan los ciclos. */
+.nx-tabs__head {
+  order: -2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding-block: 4px 8px;
+}
+.nx-tabs__heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.nx-tabs__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--nx-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  &:hover {
+    background: var(--nx-hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--nx-ring);
+    outline-offset: 0;
+  }
+}
+.nx-tabs__chev {
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--nx-muted-foreground);
+  transition: rotate var(--nx-motion-fast);
+  [aria-expanded="true"] > & {
+    rotate: 90deg;
+  }
+}
+.nx-tabs__sub {
+  color: var(--nx-muted-foreground);
+  font-size: 13px;
+}
+nx-tabs[data-folded] > .nx-tabs__list,
+nx-tabs[data-folded] > .nx-tabs__locked {
+  display: none;
+}
+nx-tabs[data-folded] > .nx-tabs__head {
+  padding-block-end: 4px;
+}
+/* En el índice vertical, el título ocupa todo el ancho arriba. */
+nx-tabs[orientation="vertical"][data-head]:not([data-narrow]) {
+  & > .nx-tabs__head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  & > .nx-tabs__list,
+  & > [role="tabpanel"] {
+    grid-row: 2;
+  }
+}
+nx-tabs[orientation="vertical"]:not([data-narrow]) > .nx-tabs__locked {
+  margin-block-start: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-tabs__chev {
+    transition: none;
   }
 }
 

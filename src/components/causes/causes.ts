@@ -11,6 +11,10 @@
  * (`nextQuestion`), arrastrar un nodo sobre otro lo vuelve su hijo y sobre una categoría, primer
  * porqué de ella (nunca sobre algo que cuelga de él: `canMove`).
  *
+ * Dos métodos: `categories` (por defecto, el de arriba: 6M / espina de pescado, y un porqué puede ir
+ * en varias categorías: se pinta en cada una, con «También en …») y `whys` (los 5 porqués: una sola
+ * cadena del problema a la causa raíz, sin categorías, en un esquema vertical a todo lo ancho).
+ *
  * Toda mutación es un `POST {endpoint}` `{op, …}` que responde el mapa entero `{causes}`: lo que
  * manda es el servidor. Se ve al instante (optimista) y, si el servidor contesta `{error}`, el mapa
  * vuelve a como estaba y el motivo queda junto al nodo. Las operaciones salen en orden, una a la vez.
@@ -26,25 +30,30 @@ import {
   CAUSES_MAX_DEPTH,
   applyCauseOp,
   canMove,
+  catValue,
   causeChildren,
   causeCounts,
   causeDepth,
   causeDescendants,
+  causeParent,
   cleanCauses,
   findAddedNode,
   indexCauses,
   isCauseLeaf,
+  movedCats,
   newCauseId,
   nextQuestion,
   remapCauseOp,
   rootChain,
+  spotKey,
+  spotOf,
   treeLayout,
   type CauseBox,
   type CauseDraftSpot,
   type CauseIndex,
   type CausesLayout,
 } from "./logic";
-import type { CauseCategory, CauseNode, CausesData, CausesErrorDetail, CausesLabels, CausesOp, CausesSelectDetail, CausesView } from "./types";
+import type { CauseCategory, CauseNode, CausesData, CausesErrorDetail, CausesLabels, CausesMethod, CausesOp, CausesSelectDetail, CausesView } from "./types";
 
 export const CAUSES_LABELS: CausesLabels = {
   tree: "Mapa de causas",
@@ -78,7 +87,13 @@ export const CAUSES_LABELS: CausesLabels = {
   addWhy: "Otro porqué",
   dismiss: "Descartar",
   dismissReason: "¿Por qué no aplica?",
+  dismissReasonOptional: "Motivo (opcional)",
   dismissed: "Descartada: {reason}",
+  notApplicable: "No aplica",
+  alsoIn: "También en {categories}",
+  appliesTo: "Va en",
+  removeAlso: "También sale de {categories}.",
+  firstWhy: "Primer porqué",
   reconsider: "Volver a considerar",
   removeTitle: "¿Quitar este porqué?",
   removeMessage: "Se quita «{answer}».",
@@ -109,14 +124,18 @@ const G = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   tree: '<rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M8 12h4M12 5.5v13M12 5.5h4M12 18.5h4"/>',
   fish: '<path d="M2 12h16"/><path d="m18 9 4 3-4 3z"/><path d="m5 12-2-6M11 12 9 6M5 12l-2 6M11 12l-2 6"/>',
+  also: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
 };
 
-type Pending = { op: CausesOp; temp?: string; key: string };
-type Draft = CauseDraftSpot & { question: string; answer: string };
-type Edit = { id: string; question: string; answer: string };
-type Drag = { id: string; card: HTMLElement; pid: number; x0: number; y0: number; x: number; y: number; on: boolean; touch: boolean; timer: number; raf: number; ghost?: HTMLElement; dx: number; dy: number; over?: HTMLElement; ok?: boolean; target?: string };
+/** `key`: junto a qué va un error. `place`: en qué categoría queda enfocado el nodo después. */
+type Pending = { op: CausesOp; temp?: string; key: string; place?: string };
+/** `category`: la categoría de la tarjeta donde se abrió; `cats`: las que lleva el porqué nuevo. */
+type Draft = CauseDraftSpot & { cats: string[]; question: string; answer: string };
+/** `key`: la tarjeta (de las de ese porqué) donde se edita. */
+type Edit = { id: string; key: string; cats: string[]; question: string; answer: string };
+type Drag = { id: string; from: string; card: HTMLElement; pid: number; x0: number; y0: number; x: number; y: number; on: boolean; touch: boolean; timer: number; raf: number; ghost?: HTMLElement; dx: number; dy: number; over?: HTMLElement; ok?: boolean; target?: string };
 /** Qué tenía el foco antes de repintar, para devolverlo. */
-type Focus = { key: string; part: string; start?: number | null; end?: number | null };
+type Focus = { key: string; part: string; start?: number | null; end?: number | null; value?: string };
 
 let uid = 0;
 const fill = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in o ? String(o[k]) : m));
@@ -126,7 +145,7 @@ const short = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 const edge = (p: number, lo: number, hi: number, zone = 48, max = 16) => (hi <= lo ? 0 : p < lo + zone ? -Math.ceil(((lo + zone - p) / zone) * max) : p > hi - zone ? Math.ceil(((p - (hi - zone)) / zone) * max) : 0);
 
 export class NxCauses extends Base {
-  static observedAttributes = ["causes", "endpoint", "view", "readonly", "disabled", "max-depth", "locale", "labels"];
+  static observedAttributes = ["causes", "endpoint", "method", "view", "fixed-view", "optional-reason", "readonly", "disabled", "max-depth", "locale", "labels"];
   static {
     attrProps(this, ["endpoint", "locale"]);
   }
@@ -135,6 +154,8 @@ export class NxCauses extends Base {
   /** Para la minúscula de la pregunta propuesta; sin él, el `lang` más cercano. */
   declare locale: string | null;
 
+  /** El mapa tal como llegó (para limpiarlo otra vez si cambia `method`). */
+  #raw: unknown = null;
   /** Lo último que confirmó el servidor (o asignó la app). */
   #confirmed: CausesData = cleanCauses(null);
   /** Lo que se ve: lo confirmado con las operaciones en camino encima. */
@@ -155,11 +176,15 @@ export class NxCauses extends Base {
   #fishP?: Promise<unknown>;
   #drag: Drag | null = null;
   #items = new Map<string, HTMLElement>();
+  /** Las tarjetas del camino a una causa raíz (claves sin `n:`), del último pintado. */
+  #chain = new Set<string>();
   #life?: AbortController;
   #live = false;
   #built = false;
   #queued = false;
   #uid = `nx-causes${++uid}`;
+  /** Para los `id` de cada tarjeta (un porqué de varias categorías tiene varias). */
+  #seq = 0;
   #head!: HTMLElement;
   #counts!: HTMLElement;
   #views!: HTMLElement;
@@ -173,9 +198,34 @@ export class NxCauses extends Base {
     return this.#data;
   }
   set causes(v: CausesData | null | undefined) {
-    this.#confirmed = cleanCauses(v);
+    this.#raw = v;
+    this.#confirmed = cleanCauses(v, this.method);
     this.#recompute();
     this.#schedule();
+  }
+  /** `categories` (por defecto: 6M / espina de pescado) o `whys` (los 5 porqués: una sola cadena). */
+  get method(): CausesMethod {
+    return this.getAttribute("method") === "whys" ? "whys" : "categories";
+  }
+  set method(v: CausesMethod | null | undefined) {
+    setAttr(this, "method", v === "whys" ? "whys" : null);
+  }
+  /** Sin el conmutador árbol / espina: se ve siempre en `view`. */
+  get fixedView(): boolean {
+    return boolAttr(this, "fixed-view");
+  }
+  set fixedView(v: boolean) {
+    this.toggleAttribute("fixed-view", !!v);
+  }
+  /** «Descartar» una categoría sin escribir el motivo: sin él, dice «No aplica». */
+  get optionalReason(): boolean {
+    return boolAttr(this, "optional-reason");
+  }
+  set optionalReason(v: boolean) {
+    this.toggleAttribute("optional-reason", !!v);
+  }
+  get #whys(): boolean {
+    return this.method === "whys";
   }
   /** `tree` (por defecto) o `fishbone`. */
   get view(): CausesView {
@@ -214,7 +264,7 @@ export class NxCauses extends Base {
   }
   /** El `id` del nodo enfocado (`null` si no hay, o si lo enfocado es una categoría). */
   get selected(): string | null {
-    return this.#active?.startsWith("n:") ? this.#active.slice(2) : null;
+    return (this.#active && spotOf(this.#idx, this.#active)?.id) ?? null;
   }
 
   // ---------------------------------------------------------------- API
@@ -222,10 +272,27 @@ export class NxCauses extends Base {
   /**
    * Abre la tarjeta borrador hija de `parentId` (un nodo) con la pregunta propuesta, o `question`,
    * y el foco en la respuesta. Con el `id` de una categoría, el borrador es un primer porqué de ella.
+   * En `whys`, un `id` que no es de un nodo (el del problema) abre el primer porqué, si no hay.
    * `false` si no se puede (solo lectura, la rama llegó a `max-depth`, no existe).
    */
   draftChild(parentId: string, question?: string): boolean {
-    return this.#draftAt(this.#idx.byId.has(parentId) ? `n:${parentId}` : `c:${parentId}`, question);
+    return this.#draftAt(this.#idx.byId.has(parentId) ? this.#nodeKey(parentId) : this.#whys ? "p" : `c:${parentId}`, question);
+  }
+
+  /** La tarjeta de un porqué: la enfocada si es de él (puede estar en varias categorías), si no la primera. */
+  #nodeKey(id: string): string {
+    return this.#active && spotOf(this.#idx, this.#active)?.id === id ? this.#active : `n:${id}`;
+  }
+  /** La tarjeta de un porqué en una categoría, o la primera si no está en ella; `null` si ya no existe. */
+  #land(id: string, category?: string): string | null {
+    const cats = this.#idx.cats.get(id);
+    if (!cats) return null;
+    return spotKey(this.#idx, id, category !== undefined && cats.includes(category) ? category : cats[0]);
+  }
+  /** Junto a qué va el error de una operación hecha desde una tarjeta: el porqué (cualquiera de sus tarjetas). */
+  #errKey(key: string): string {
+    const s = spotOf(this.#idx, key);
+    return s ? `n:${s.id}` : key;
   }
 
   /**
@@ -238,19 +305,26 @@ export class NxCauses extends Base {
     if (this.readonly || this.disabled) return false;
     const L = this.#labels;
     const id = key.slice(2);
-    const node = key.startsWith("n:") ? this.#idx.byId.get(id) : undefined;
+    const spot = spotOf(this.#idx, key);
+    const node = spot ? this.#idx.byId.get(spot.id) : undefined;
+    const asked = typeof question === "string";
     let d: Draft;
     if (node) {
-      if (causeDepth(this.#idx, node.id) >= this.maxDepth) {
+      if (causeDepth(this.#idx, node.id, spot!.category) >= this.maxDepth) {
         this.#say(fill(L.maxDepth, { n: this.maxDepth }));
         return false;
       }
-      d = { parent: node.id, category: node.category, question: typeof question === "string" ? question : nextQuestion(node.answer, L.nextQuestion, resolveLocale(this)), answer: "" };
+      // Los 5 porqués son una sola cadena: el siguiente va solo después del último.
+      if (this.#whys && !isCauseLeaf(this.#idx, node.id)) return false;
+      d = { parent: node.id, category: spot!.category, cats: this.#whys ? [] : [...this.#idx.cats.get(node.id)!], question: asked ? question : nextQuestion(node.answer, L.nextQuestion, resolveLocale(this)), answer: "" };
+    } else if (key === "p") {
+      if (!this.#whys || causeChildren(this.#idx, null, "").length) return false;
+      d = { parent: null, category: "", cats: [], question: asked ? question : nextQuestion(this.#data.problem.title, L.nextQuestion, resolveLocale(this)), answer: "" };
     } else {
-      if (!key.startsWith("c:")) return false;
+      if (!key.startsWith("c:") || this.#whys) return false;
       const cat = this.#data.categories.find((c) => c.id === id);
       if (!cat || cat.dismissed) return false;
-      d = { parent: null, category: cat.id, question: typeof question === "string" ? question : (cat.prompt ?? fill(L.firstQuestion, { category: cat.label })), answer: "" };
+      d = { parent: null, category: cat.id, cats: [cat.id], question: asked ? question : (cat.prompt ?? fill(L.firstQuestion, { category: cat.label })), answer: "" };
     }
     this.#draft = d;
     this.#edit = null;
@@ -261,7 +335,7 @@ export class NxCauses extends Base {
 
   /** Enfoca un nodo (o una categoría) por su `id`; `null` deja el mapa sin selección. */
   select(id: string | null): void {
-    const key = id === null ? null : this.#idx.byId.has(id) ? `n:${id}` : this.#data.categories.some((c) => c.id === id) ? `c:${id}` : undefined;
+    const key = id === null ? null : this.#idx.byId.has(id) ? this.#nodeKey(id) : !this.#whys && this.#data.categories.some((c) => c.id === id) ? `c:${id}` : undefined;
     if (key === undefined) return;
     this.#setActive(key, this.contains(document.activeElement));
   }
@@ -298,6 +372,12 @@ export class NxCauses extends Base {
         console.warn(`[nx-causes] el atributo "${name}" no es JSON válido`);
       }
       return;
+    }
+    if (name === "method" && old !== value) {
+      // Otro método: el mismo mapa se limpia de nuevo (en `whys` los nodos no llevan categoría).
+      this.#confirmed = cleanCauses(this.#raw, this.method);
+      this.#draft = this.#edit = this.#dismissing = null;
+      this.#recompute();
     }
     if (old !== value) this.#schedule();
   }
@@ -340,11 +420,14 @@ export class NxCauses extends Base {
       this.#active = null;
       this.#announce();
     }
-    if (this.#edit && !this.#idx.byId.has(this.#edit.id)) this.#edit = null;
-    if (this.#draft && (this.#draft.parent ? !this.#idx.byId.has(this.#draft.parent) : !this.#data.categories.some((c) => c.id === this.#draft!.category))) this.#draft = null;
+    if (this.#edit && !this.#exists(this.#edit.key)) this.#edit = null;
+    const d = this.#draft;
+    if (d && (d.parent ? !this.#idx.cats.get(d.parent)?.includes(d.category) : !this.#whys && !this.#data.categories.some((c) => c.id === d.category))) this.#draft = null;
   }
   #exists(key: string): boolean {
-    return key.startsWith("n:") ? this.#idx.byId.has(key.slice(2)) : this.#data.categories.some((c) => `c:${c.id}` === key);
+    const s = spotOf(this.#idx, key);
+    if (s) return !!this.#idx.cats.get(s.id)?.includes(s.category);
+    return !this.#whys && this.#data.categories.some((c) => `c:${c.id}` === key);
   }
   #isTemp(id: string): boolean {
     return this.#pending.some((p) => p.temp === id);
@@ -360,9 +443,10 @@ export class NxCauses extends Base {
   #announce(): void {
     const key = this.#active;
     if (key === this.#told) return;
-    if (key?.startsWith("n:") && this.#isTemp(key.slice(2))) return;
+    const spot = key ? spotOf(this.#idx, key) : null;
+    if (spot && this.#isTemp(spot.id)) return;
     this.#told = key;
-    const node = key?.startsWith("n:") ? this.#idx.byId.get(key.slice(2)) : undefined;
+    const node = spot ? this.#idx.byId.get(spot.id) : undefined;
     this.#emit("select", (key?.startsWith("c:") ? { node: null, category: key.slice(2) } : { node: node ? { ...node } : null }) satisfies CausesSelectDetail);
   }
   #category(id: string): CauseCategory | undefined {
@@ -408,26 +492,34 @@ export class NxCauses extends Base {
 
   // ---------------------------------------------------------------- mutaciones
 
-  /** Aplica (optimista) y envía una operación. `key` es la tarjeta junto a la que va un error. */
-  #mutate(op: CausesOp, key: string, after?: string | null): boolean {
+  /**
+   * Aplica (optimista) y envía una operación. `key` es la tarjeta junto a la que va un error;
+   * `after`, la que queda enfocada; `place`, la categoría en la que queda enfocado el nodo de la
+   * operación (el nuevo de un `add`, o el de un `update` o un `move`), si sigue en ella.
+   */
+  #mutate(op: CausesOp, key: string, after?: string | null, place?: string): boolean {
     if (this.readonly || this.disabled) return false;
     if (!this.#emit("op", { op }, true)) return false;
     const temp = op.op === "add" ? newCauseId() : undefined;
+    key = this.#errKey(key);
     this.#errors.delete(key);
+    const land = () => {
+      const id = temp ?? (place !== undefined && "id" in op ? op.id : undefined);
+      if (id !== undefined) this.#active = this.#land(id, place);
+      else if (after !== undefined) this.#active = after;
+    };
     if (!safeEndpoint(this.endpoint)) {
       this.#confirmed = applyCauseOp(this.#confirmed, op, temp);
       this.#recompute();
-      if (temp) this.#active = `n:${temp}`;
-      else if (after !== undefined) this.#active = after;
+      land();
       this.#render(this.#keepItem());
       this.#announce();
       this.#emit("change", { causes: this.#data });
       return true;
     }
-    this.#pending.push({ op, temp, key });
+    this.#pending.push({ op, temp, key, place });
     this.#recompute();
-    if (temp) this.#active = `n:${temp}`;
-    else if (after !== undefined) this.#active = after;
+    land();
     this.#render(this.#keepItem());
     this.#announce();
     void this.#flush();
@@ -439,7 +531,7 @@ export class NxCauses extends Base {
     return this.contains(document.activeElement) && this.#active ? { key: this.#active, part: "item" } : undefined;
   }
 
-  async #post(op: CausesOp): Promise<CausesData | null> {
+  async #post(op: CausesOp): Promise<{ raw: unknown; data: CausesData } | null> {
     const url = safeEndpoint(this.endpoint);
     if (!url) return null;
     const res = await fetch(url, {
@@ -450,7 +542,7 @@ export class NxCauses extends Base {
     });
     const body = (await res.json().catch(() => null)) as { causes?: unknown; error?: unknown } | null;
     if (!res.ok || (body && typeof body.error === "string" && body.error)) throw new Error(typeof body?.error === "string" && body.error ? body.error : `HTTP ${res.status}`);
-    return body && body.causes && typeof body.causes === "object" ? cleanCauses(body.causes) : null;
+    return body && body.causes && typeof body.causes === "object" ? { raw: body.causes, data: cleanCauses(body.causes, this.method) } : null;
   }
 
   /** Envía en orden lo que está en camino, uno a la vez. */
@@ -460,7 +552,7 @@ export class NxCauses extends Base {
     try {
       while (this.#pending.length) {
         const p = this.#pending[0];
-        let next: CausesData | null = null;
+        let next: { raw: unknown; data: CausesData } | null = null;
         let error: string | null = null;
         try {
           next = await this.#post(p.op);
@@ -473,10 +565,11 @@ export class NxCauses extends Base {
         if (error !== null) {
           // El mapa vuelve a como estaba (la operación sale de lo que está en camino) y el motivo queda junto al nodo.
           this.#errors.set(p.key, fill(this.#labels.failed, { message: error }));
-          const wasTemp = !!p.temp && this.#active === `n:${p.temp}`;
+          const wasTemp = !!p.temp && !!this.#active && spotOf(this.#idx, this.#active)?.id === p.temp;
           // Un porqué que no se guardó vuelve a su borrador: lo escrito no se pierde.
           if (p.op.op === "add" && !this.#draft) {
-            this.#draft = { parent: p.op.parent ?? null, category: p.op.category, question: p.op.question ?? "", answer: p.op.answer };
+            const cats = p.op.category === undefined ? [] : Array.isArray(p.op.category) ? p.op.category : [p.op.category];
+            this.#draft = { parent: p.op.parent ?? null, category: p.place ?? cats[0] ?? "", cats, question: p.op.question ?? "", answer: p.op.answer };
             if (focus) focus = { key: "d", part: "a" };
           }
           this.#recompute();
@@ -489,10 +582,11 @@ export class NxCauses extends Base {
         }
         if (next) {
           if (p.temp) {
-            const real = findAddedNode(this.#confirmed, next, p.op);
+            const real = findAddedNode(this.#confirmed, next.data, p.op);
             if (real) this.#remap(p.temp, real);
           }
-          this.#confirmed = next;
+          this.#raw = next.raw;
+          this.#confirmed = next.data;
         } else this.#confirmed = applyCauseOp(this.#confirmed, p.op, p.temp);
         this.#recompute();
         this.#render(focus ? { ...focus, key: this.#active ?? focus.key } : undefined);
@@ -506,9 +600,11 @@ export class NxCauses extends Base {
 
   /** El nodo provisional ya tiene su `id` del servidor: lo que lo nombraba pasa a nombrar el nuevo. */
   #remap(from: string, to: string): void {
-    this.#pending = this.#pending.map((p) => ({ ...p, op: remapCauseOp(p.op, from, to), key: p.key === `n:${from}` ? `n:${to}` : p.key }));
-    if (this.#active === `n:${from}`) this.#active = `n:${to}`;
-    if (this.#edit?.id === from) this.#edit.id = to;
+    // La clave de una tarjeta del provisional (`n:<from>` o `n:<from>␟<categoría>`) pasa a nombrar el nuevo.
+    const re = (k: string) => (k === `n:${from}` || k.startsWith(`n:${from}\u001f`) ? `n:${to}${k.slice(2 + from.length)}` : k);
+    this.#pending = this.#pending.map((p) => ({ ...p, op: remapCauseOp(p.op, from, to), key: re(p.key) }));
+    if (this.#active) this.#active = re(this.#active);
+    if (this.#edit?.id === from) (this.#edit.id = to), (this.#edit.key = re(this.#edit.key));
     if (this.#draft?.parent === from) this.#draft.parent = to;
     const err = this.#errors.get(`n:${from}`);
     if (err) this.#errors.set(`n:${to}`, err), this.#errors.delete(`n:${from}`);
@@ -525,12 +621,17 @@ export class NxCauses extends Base {
     const c = causeCounts(data);
     const parts = [c.whys === 1 ? L.whyOne : fill(L.whyMany, { n: c.whys }), fill(L.withEvidence, { n: c.withEvidence }), c.hypotheses === 1 ? L.hypothesisOne : fill(L.hypothesisMany, { n: c.hypotheses }), c.roots === 1 ? L.rootOne : fill(L.rootMany, { n: c.roots })];
     this.#counts.textContent = parts.join(" · ");
-    const view = this.view;
+    const whys = this.#whys;
+    const view = whys ? "tree" : this.view;
+    this.#seq = 0;
     this.#views.setAttribute("aria-label", L.view);
+    this.#views.hidden = whys || this.fixedView;
     this.#views.replaceChildren(
-      ...(["tree", "fishbone"] as const).map((v) => h("button", { type: "button", class: "nx-causes__view", "data-view": v, "aria-pressed": String(v === view) }, glyph(v === "tree" ? G.tree : G.fish), h("span", null, v === "tree" ? L.viewTree : L.viewFishbone))),
+      ...(this.#views.hidden ? [] : (["tree", "fishbone"] as const).map((v) => h("button", { type: "button", class: "nx-causes__view", "data-view": v, "aria-pressed": String(v === view) }, glyph(v === "tree" ? G.tree : G.fish), h("span", null, v === "tree" ? L.viewTree : L.viewFishbone)))),
     );
     this.toggleAttribute("data-fishbone", view === "fishbone");
+    this.toggleAttribute("data-whys", whys);
+    if (whys) return this.#renderWhys(focus);
     if (view === "fishbone" && !this.#fish) {
       this.#fishP ??= import("./causes-fishbone").then(
         (m) => {
@@ -555,7 +656,7 @@ export class NxCauses extends Base {
     const canvas = h("div", { class: "nx-causes__canvas" });
     canvas.style.setProperty("--nx-causes-w", `${lay.width}px`);
     canvas.style.setProperty("--nx-causes-h", `${lay.height}px`);
-    const chain = rootChain(this.#idx);
+    const chain = (this.#chain = rootChain(this.#idx));
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("class", "nx-causes__wires");
     svg.setAttribute("aria-hidden", "true");
@@ -584,9 +685,39 @@ export class NxCauses extends Base {
     if (focus) this.#refocus(focus);
   }
 
+  /**
+   * Los 5 porqués: el problema arriba y la cadena debajo, un porqué por renglón y a todo lo ancho
+   * (el CSS no ubica nada: es el esquema del árbol). Sin porqués, el problema ofrece el primero.
+   */
+  #renderWhys(focus?: Focus): void {
+    const L = this.#labels;
+    const data = this.#data;
+    if (this.#active && !this.#exists(this.#active)) this.#active = null;
+    this.#items.clear();
+    const roots = causeChildren(this.#idx, null, "");
+    this.#chain = rootChain(this.#idx);
+    const titleId = `${this.#uid}-title`;
+    const p = data.problem;
+    const can = !this.readonly && !this.disabled;
+    const problem = h("div", { class: "nx-causes__problem", "data-key": "p" }, h("p", { class: "nx-causes__ptitle", id: titleId }, p.title || L.tree), p.detail ? h("p", { class: "nx-causes__pdetail" }, p.detail) : null);
+    if (can && !roots.length && !this.#draft) problem.append(h("div", { class: "nx-causes__acts" }, this.#btn("first", L.firstWhy, G.next)));
+    const err = this.#errors.get("p");
+    if (err) problem.append(h("p", { class: "nx-causes__error", role: "alert" }, err));
+    this.#tabKey = this.#active ?? (roots[0] ? spotKey(this.#idx, roots[0].id, "") : "");
+    const canvas = h("div", { class: "nx-causes__canvas" }, problem);
+    if (roots.length || this.#draft) {
+      const tree = h("ul", { class: "nx-causes__tree", role: "tree", "aria-labelledby": titleId });
+      roots.forEach((r, j) => tree.append(this.#nodeItem(r, 1, j, roots.length, null, "")));
+      if (this.#draft?.parent === null) tree.append(this.#draftItem(null));
+      canvas.append(tree);
+    }
+    this.#stage.replaceChildren(canvas);
+    if (focus) this.#refocus(focus);
+  }
+
   #tabKey = "";
 
-  #place(el: HTMLElement, b: CauseBox | undefined): void {
+  #place(el: HTMLElement, b: CauseBox | undefined | null): void {
     if (!b) return;
     el.style.setProperty("--x", `${b.x}px`);
     el.style.setProperty("--y", `${b.y}px`);
@@ -621,12 +752,13 @@ export class NxCauses extends Base {
     this.#place(card, lay.boxes.get(key));
     const can = !this.readonly && !this.disabled;
     if (cat.dismissed) {
-      card.append(h("p", { class: "nx-causes__why" }, fill(L.dismissed, { reason: cat.dismissed.reason })));
+      card.append(h("p", { class: "nx-causes__why" }, cat.dismissed.reason ? fill(L.dismissed, { reason: cat.dismissed.reason }) : L.notApplicable));
       if (can) card.append(h("div", { class: "nx-causes__acts" }, this.#btn("reconsider", L.reconsider, G.undo, {}, active)));
     } else if (this.#dismissing?.category === cat.id && can) {
-      const input = h("input", { class: "nx-causes__reason", "data-f": "reason", "aria-label": L.dismissReason, placeholder: L.dismissReason, maxlength: 500 });
+      const optional = this.optionalReason;
+      const input = h("input", { class: "nx-causes__reason", "data-f": "reason", "aria-label": optional ? L.dismissReasonOptional : L.dismissReason, placeholder: optional ? L.dismissReasonOptional : L.dismissReason, maxlength: 500 });
       input.value = this.#dismissing.reason;
-      card.append(input, h("div", { class: "nx-causes__acts" }, h("button", { type: "button", class: "nx-causes__btn is-primary", "data-a": "dismiss-ok", disabled: !this.#dismissing.reason.trim() }, L.dismiss), h("button", { type: "button", class: "nx-causes__btn", "data-a": "dismiss-cancel" }, L.cancel)));
+      card.append(input, h("div", { class: "nx-causes__acts" }, h("button", { type: "button", class: "nx-causes__btn is-primary", "data-a": "dismiss-ok", disabled: !optional && !this.#dismissing.reason.trim() }, L.dismiss), h("button", { type: "button", class: "nx-causes__btn", "data-a": "dismiss-cancel" }, L.cancel)));
       card.classList.add("is-editing");
     } else if (can) {
       // «Descartar» va solo con su ícono (y su nombre para el lector): en una fila con «Abrir rama».
@@ -639,25 +771,26 @@ export class NxCauses extends Base {
     this.#items.set(key, li);
     if (roots.length || draftHere) {
       const group = h("ul", { role: "group", class: "nx-causes__group" });
-      roots.forEach((r, j) => group.append(this.#nodeItem(r, 2, j, roots.length, lay)));
+      roots.forEach((r, j) => group.append(this.#nodeItem(r, 2, j, roots.length, lay, cat.id)));
       if (draftHere) group.append(this.#draftItem(lay));
       li.append(group);
     }
     return li;
   }
 
-  #nodeItem(node: CauseNode, level: number, i: number, n: number, lay: CausesLayout): HTMLLIElement {
+  /** La tarjeta de un porqué en una categoría (`""` sin categorías) y lo que cuelga de él ahí. */
+  #nodeItem(node: CauseNode, level: number, i: number, n: number, lay: CausesLayout | null, cat: string): HTMLLIElement {
     const L = this.#labels;
-    const key = `n:${node.id}`;
-    const kids = causeChildren(this.#idx, node.id);
-    const draftHere = this.#draft?.parent === node.id;
-    const id = `${this.#uid}-n${node.id.replace(/[^\w-]/g, "_")}`;
+    const key = spotKey(this.#idx, node.id, cat);
+    const kids = causeChildren(this.#idx, node.id, cat);
+    const draftHere = this.#draft?.parent === node.id && this.#draft.category === cat;
+    const id = `${this.#uid}-n${++this.#seq}`;
     const active = this.#active === key;
     const temp = this.#isTemp(node.id);
     const ev = node.evidence ?? 0;
     const li = h("li", {
       role: "treeitem",
-      class: "nx-causes__item",
+      class: `nx-causes__item${this.#chain.has(key.slice(2)) ? " is-chain" : ""}`,
       "data-key": key,
       "aria-level": level,
       "aria-posinset": i + 1,
@@ -671,61 +804,85 @@ export class NxCauses extends Base {
     });
     const cls = ["nx-causes__card", node.root ? "is-root" : "", ev ? "" : "is-hypothesis", active ? "is-active" : "", temp ? "is-busy" : ""].filter(Boolean).join(" ");
     const card = h("div", { class: cls, "data-key": key });
-    this.#place(card, lay.boxes.get(key));
-    if (this.#edit?.id === node.id && !this.readonly && !this.disabled) {
+    this.#place(card, lay?.boxes.get(key));
+    if (this.#edit?.key === key && !this.readonly && !this.disabled) {
       card.classList.add("is-editing");
-      card.append(this.#editor(this.#edit.question, this.#edit.answer, `${id}-a`));
+      card.append(this.#editor(this.#edit.question, this.#edit.answer, `${id}-a`, this.#edit.cats));
       card.prepend(h("span", { class: "nx-causes__sr", id: `${id}-q` }, node.question), h("span", { class: "nx-causes__sr", id: `${id}-s` }));
     } else {
       const state = h("p", { class: "nx-causes__state", id: `${id}-s` });
       if (node.root) state.append(h("span", { class: "nx-causes__tag is-root" }, glyph(G.root), L.isRoot));
       state.append(h("span", { class: `nx-causes__tag${ev ? " is-ev" : ""}` }, ev ? (ev === 1 ? L.evidenceOne : fill(L.evidenceMany, { n: ev })) : L.hypothesis));
       if (temp) state.append(h("span", { class: "nx-causes__tag is-saving" }, L.saving));
-      card.append(h("p", { class: "nx-causes__q", id: `${id}-q` }, node.question), h("p", { class: "nx-causes__a", id: `${id}-a`, title: node.answer.length > 90 ? node.answer : null }, node.answer), state);
+      // En varias categorías: dónde más está (es el mismo porqué; editarlo aquí lo cambia allá).
+      const also = (this.#idx.cats.get(node.id) ?? []).filter((c) => c && c !== cat).map((c) => this.#category(c)?.label ?? c);
+      if (also.length) state.append(h("span", { class: "nx-causes__tag is-also" }, glyph(G.also), fill(L.alsoIn, { categories: also.join(", ") })));
+      // En la cadena de 5 porqués, el número de cada uno (el lector ya dice el nivel).
+      const q = h("p", { class: "nx-causes__q", id: `${id}-q` }, this.#whys ? h("span", { class: "nx-causes__n", "aria-hidden": "true" }, String(level)) : null, node.question);
+      card.append(q, h("p", { class: "nx-causes__a", id: `${id}-a`, title: node.answer.length > 90 ? node.answer : null }, node.answer), state);
       if (node.author) card.append(h("p", { class: "nx-causes__by" }, fill(L.by, { name: node.author })));
-      if (active) card.append(this.#actions(node));
+      if (active) card.append(this.#actions(node, cat));
     }
-    const err = this.#errors.get(key);
+    const err = this.#errors.get(`n:${node.id}`);
     if (err) card.append(h("p", { class: "nx-causes__error", role: "alert" }, err));
     li.append(card);
     this.#items.set(key, li);
     if (kids.length || draftHere) {
       const group = h("ul", { role: "group", class: "nx-causes__group" });
-      kids.forEach((k, j) => group.append(this.#nodeItem(k, level + 1, j, kids.length, lay)));
+      kids.forEach((k, j) => group.append(this.#nodeItem(k, level + 1, j, kids.length, lay, cat)));
       if (draftHere) group.append(this.#draftItem(lay));
       li.append(group);
     }
     return li;
   }
 
-  /** Las acciones del nodo enfocado. */
-  #actions(node: CauseNode): HTMLElement {
+  /** Las acciones del nodo enfocado (en su tarjeta de la categoría `cat`). */
+  #actions(node: CauseNode, cat: string): HTMLElement {
     const L = this.#labels;
     const bar = h("div", { class: "nx-causes__acts" });
     if (this.disabled || this.#isTemp(node.id)) return bar;
     const leaf = isCauseLeaf(this.#idx, node.id);
-    if (!this.readonly) bar.append(this.#btn("next", L.next, G.next, { disabled: causeDepth(this.#idx, node.id) >= this.maxDepth }));
+    // En los 5 porqués, «Siguiente porqué» solo en el último: la cadena es una sola.
+    if (!this.readonly && (leaf || !this.#whys)) bar.append(this.#btn("next", L.next, G.next, { disabled: causeDepth(this.#idx, node.id, cat) >= this.maxDepth }));
     bar.append(this.#btn("evidence", L.evidence, G.clip));
     if (!this.readonly && leaf) bar.append(this.#btn("root", L.root, G.root, { "aria-pressed": String(!!node.root) }));
     if (!this.readonly) bar.append(this.#btn("edit", L.edit, G.edit), this.#btn("remove", L.remove, G.trash, { class: "nx-causes__btn is-danger" }));
     return bar;
   }
 
-  #editor(question: string, answer: string, answerId?: string): HTMLElement {
+  /**
+   * El editor de un porqué: la pregunta, la respuesta y, con categorías, en cuáles va (casillas; al
+   * menos una). Las casillas salen solo si hay más de una categoría donde se puede escribir.
+   */
+  #editor(question: string, answer: string, answerId?: string, cats?: string[]): HTMLElement {
     const L = this.#labels;
     const q = h("input", { class: "nx-causes__qin", "data-f": "q", "aria-label": L.question, maxlength: 500 });
     q.value = question;
     const a = h("textarea", { class: "nx-causes__ain", "data-f": "a", "aria-label": L.answer, placeholder: L.answerPlaceholder, rows: 3, maxlength: 2000, id: answerId ?? null });
     a.value = answer;
-    return h("div", { class: "nx-causes__editor" }, q, a, h("div", { class: "nx-causes__acts" }, h("button", { type: "button", class: "nx-causes__btn is-primary", "data-a": "save", disabled: !answer.trim() }, L.save), h("button", { type: "button", class: "nx-causes__btn", "data-a": "cancel" }, L.cancel)));
+    const open = this.#whys ? [] : this.#data.categories.filter((c) => !c.dismissed || cats?.includes(c.id));
+    const picks = cats && open.length > 1 ? cats : null;
+    const pick = picks
+      ? h(
+          "div",
+          { class: "nx-causes__cats", role: "group", "aria-label": L.appliesTo },
+          h("span", { class: "nx-causes__cats-t", "aria-hidden": "true" }, L.appliesTo),
+          ...open.map((c) => {
+            const box = h("input", { type: "checkbox", "data-f": "cat", value: c.id });
+            box.checked = picks.includes(c.id);
+            return h("label", { class: "nx-causes__chip" }, box, h("span", null, c.label));
+          }),
+        )
+      : null;
+    return h("div", { class: "nx-causes__editor" }, q, a, pick, h("div", { class: "nx-causes__acts" }, h("button", { type: "button", class: "nx-causes__btn is-primary", "data-a": "save", disabled: !answer.trim() || (!!picks && !picks.length) }, L.save), h("button", { type: "button", class: "nx-causes__btn", "data-a": "cancel" }, L.cancel)));
   }
 
-  #draftItem(lay: CausesLayout): HTMLLIElement {
+  #draftItem(lay: CausesLayout | null): HTMLLIElement {
     const d = this.#draft!;
     const li = h("li", { class: "nx-causes__item is-draft", role: "none", "data-key": "d" });
-    const card = h("div", { class: "nx-causes__card is-draft is-editing", "data-key": "d" }, this.#editor(d.question, d.answer));
-    this.#place(card, lay.boxes.get("d"));
-    const err = this.#errors.get(d.parent ? `n:${d.parent}` : `c:${d.category}`);
+    const card = h("div", { class: "nx-causes__card is-draft is-editing", "data-key": "d" }, this.#editor(d.question, d.answer, undefined, this.#whys ? undefined : d.cats));
+    this.#place(card, lay?.boxes.get("d"));
+    const err = this.#errors.get(d.parent ? `n:${d.parent}` : this.#whys ? "p" : `c:${d.category}`);
     if (err) card.append(h("p", { class: "nx-causes__error", role: "alert" }, err));
     li.append(card);
     return li;
@@ -741,6 +898,7 @@ export class NxCauses extends Base {
     if (a.getAttribute("role") === "treeitem") return { key, part: "item" };
     if (a.dataset.f) {
       const t = a as HTMLInputElement;
+      if (t.type === "checkbox") return { key, part: a.dataset.f, value: t.value };
       return { key, part: a.dataset.f, start: t.selectionStart, end: t.selectionEnd };
     }
     if (a.dataset.a) return { key, part: `a:${a.dataset.a}` };
@@ -754,12 +912,13 @@ export class NxCauses extends Base {
     let el: HTMLElement | null = null;
     if (f.part === "item") el = scope.getAttribute("role") === "treeitem" ? scope : null;
     else if (f.part.startsWith("a:")) el = scope.querySelector<HTMLElement>(`:scope > .nx-causes__card [data-a="${f.part.slice(2)}"]`) ?? scope;
+    else if (f.value !== undefined) el = [...scope.querySelectorAll<HTMLInputElement>(`[data-f="${f.part}"]`)].find((x) => x.value === f.value) ?? scope;
     else el = scope.querySelector<HTMLElement>(`[data-f="${f.part}"]`) ?? scope;
     if (!el) return;
     if (el.getAttribute("role") === "treeitem") this.#tabTo(el);
     el.focus({ preventScroll: true });
     const t = el as HTMLInputElement;
-    if (f.part !== "item" && "value" in t && typeof t.setSelectionRange === "function") {
+    if (f.part !== "item" && f.value === undefined && "value" in t && typeof t.setSelectionRange === "function") {
       const end = t.value.length;
       try {
         t.setSelectionRange(f.start ?? end, f.end ?? end);
@@ -816,10 +975,11 @@ export class NxCauses extends Base {
     }
     if (card.classList.contains("is-editing")) return;
     card.querySelector(":scope > .nx-causes__acts")?.remove();
-    const node = this.#idx.byId.get(key.slice(2));
+    const spot = spotOf(this.#idx, key);
+    const node = spot ? this.#idx.byId.get(spot.id) : undefined;
     if (on && node) {
       const err = card.querySelector(":scope > .nx-causes__error");
-      card.insertBefore(this.#actions(node), err);
+      card.insertBefore(this.#actions(node, spot!.category), err);
     }
   }
 
@@ -839,16 +999,21 @@ export class NxCauses extends Base {
     const card = t.closest<HTMLElement>("[data-key]");
     if (f === "reason" && this.#dismissing) {
       this.#dismissing.reason = t.value;
-      card?.querySelector<HTMLButtonElement>('[data-a="dismiss-ok"]')?.toggleAttribute("disabled", !t.value.trim());
+      card?.querySelector<HTMLButtonElement>('[data-a="dismiss-ok"]')?.toggleAttribute("disabled", !this.optionalReason && !t.value.trim());
       return;
     }
     const target = card?.dataset.key === "d" ? this.#draft : this.#edit;
     if (!target) return;
     if (f === "q") target.question = t.value;
-    if (f === "a") {
-      target.answer = t.value;
-      card?.querySelector<HTMLButtonElement>('[data-a="save"]')?.toggleAttribute("disabled", !t.value.trim());
+    if (f === "a") target.answer = t.value;
+    if (f === "cat") {
+      const on = new Set(target.cats);
+      if ((t as HTMLInputElement).checked) on.add(t.value);
+      else on.delete(t.value);
+      target.cats = this.#data.categories.map((c) => c.id).filter((c) => on.has(c));
     }
+    const picks = !!card?.querySelector('[data-f="cat"]');
+    card?.querySelector<HTMLButtonElement>('[data-a="save"]')?.toggleAttribute("disabled", !target.answer.trim() || (picks && !target.cats.length));
   }
 
   #onClick(e: MouseEvent): void {
@@ -866,21 +1031,26 @@ export class NxCauses extends Base {
     const key = t.closest?.<HTMLElement>("[data-key]")?.dataset.key;
     if (b && key && !b.disabled) return void this.#act(b.dataset.a!, key, b);
     // Un clic en la tarjeta (fuera de sus controles) la enfoca.
-    if (key && key !== "d" && !t.closest("input, textarea, button, a")) this.#setActive(key, true);
+    if (key && key !== "d" && key !== "p" && !t.closest("input, textarea, button, a, label")) this.#setActive(key, true);
   }
 
   #onDblClick(e: MouseEvent): void {
     const t = e.target as Element;
     const key = t.closest?.<HTMLElement>("[data-key]")?.dataset.key;
-    if (key?.startsWith("n:") && t.closest(".nx-causes__a, .nx-causes__q")) this.#startEdit(key.slice(2));
+    const spot = key ? spotOf(this.#idx, key) : null;
+    if (spot && t.closest(".nx-causes__a, .nx-causes__q")) this.#startEdit(spot.id, key);
   }
 
   #act(a: string, key: string, origin: Element): void {
     const id = key.slice(2);
-    const node = key.startsWith("n:") ? this.#idx.byId.get(id) : undefined;
+    const spot = spotOf(this.#idx, key);
+    const node = spot ? this.#idx.byId.get(spot.id) : undefined;
     switch (a) {
       case "next":
         if (node) this.#draftAt(key);
+        return;
+      case "first":
+        this.#draftAt("p");
         return;
       case "evidence":
         if (node) this.#emit("evidence", { node: { ...node } });
@@ -889,10 +1059,10 @@ export class NxCauses extends Base {
         if (node && isCauseLeaf(this.#idx, node.id)) this.#mutate({ op: "root", id: node.id, root: !node.root }, key);
         return;
       case "edit":
-        if (node) this.#startEdit(node.id);
+        if (node) this.#startEdit(node.id, key);
         return;
       case "remove":
-        if (node) void this.#remove(node, origin);
+        if (node) void this.#remove(node, key, origin);
         return;
       case "open":
         this.#draftAt(key);
@@ -905,7 +1075,7 @@ export class NxCauses extends Base {
         return;
       case "dismiss-ok": {
         const reason = this.#dismissing?.reason.trim();
-        if (!reason) return;
+        if (reason === undefined || (!reason && !this.optionalReason)) return;
         this.#dismissing = null;
         this.#mutate({ op: "dismiss", category: id, reason }, key);
         this.#refocusItem(key);
@@ -930,14 +1100,15 @@ export class NxCauses extends Base {
     if (li) (this.#tabTo(li), li.focus({ preventScroll: true }));
   }
 
-  #startEdit(id: string): void {
+  /** Edita un porqué en una de sus tarjetas (`key`; por defecto la enfocada, o la primera). */
+  #startEdit(id: string, key = this.#nodeKey(id)): void {
     const node = this.#idx.byId.get(id);
-    if (!node || this.readonly || this.disabled || this.#isTemp(id)) return;
-    this.#edit = { id, question: node.question, answer: node.answer };
+    if (!node || this.readonly || this.disabled || this.#isTemp(id) || !this.#exists(key)) return;
+    this.#edit = { id, key, cats: this.#whys ? [] : [...this.#idx.cats.get(id)!], question: node.question, answer: node.answer };
     this.#draft = null;
     this.#dismissing = null;
-    this.#active = `n:${id}`;
-    this.#render({ key: `n:${id}`, part: "a" });
+    this.#active = key;
+    this.#render({ key, part: "a" });
     this.#announce();
   }
 
@@ -947,9 +1118,10 @@ export class NxCauses extends Base {
       if (!d) return;
       const answer = d.answer.trim();
       if (!answer) return void this.#stage.querySelector<HTMLElement>('[data-key="d"] [data-f="a"]')?.focus();
+      if (!this.#whys && !d.cats.length) return;
       this.#draft = null;
-      const op: CausesOp = { op: "add", category: d.category, answer, ...(d.parent ? { parent: d.parent } : null), ...(d.question.trim() ? { question: d.question.trim() } : null) };
-      if (!this.#mutate(op, d.parent ? `n:${d.parent}` : `c:${d.category}`)) {
+      const op: CausesOp = { op: "add", answer, ...(this.#whys ? null : { category: catValue(d.cats) }), ...(d.parent ? { parent: d.parent } : null), ...(d.question.trim() ? { question: d.question.trim() } : null) };
+      if (!this.#mutate(op, d.parent ? `n:${d.parent}` : this.#whys ? "p" : `c:${d.category}`, undefined, d.category)) {
         this.#draft = d;
         return;
       }
@@ -960,22 +1132,26 @@ export class NxCauses extends Base {
     const node = ed && this.#idx.byId.get(ed.id);
     if (!ed || !node) return;
     const answer = ed.answer.trim();
-    if (!answer) return;
+    if (!answer || (!this.#whys && !ed.cats.length)) return;
     this.#edit = null;
     const question = ed.question.trim();
     const op: Extract<CausesOp, { op: "update" }> = { op: "update", id: node.id };
     if (question !== node.question) op.question = question;
     if (answer !== node.answer) op.answer = answer;
-    if (op.question === undefined && op.answer === undefined) return this.#render({ key, part: "item" });
-    if (!this.#mutate(op, key)) {
+    const had = this.#idx.cats.get(node.id)!;
+    if (!this.#whys && (had.length !== ed.cats.length || !had.every((c) => ed.cats.includes(c)))) op.category = catValue(ed.cats);
+    if (op.question === undefined && op.answer === undefined && op.category === undefined) return this.#render({ key, part: "item" });
+    if (!this.#mutate(op, key, undefined, spotOf(this.#idx, key)?.category)) {
       this.#edit = ed;
       return;
     }
-    this.#refocusItem(key);
+    if (this.#active) this.#refocusItem(this.#active);
   }
 
   #cancel(key: string): void {
-    const back = key === "d" ? (this.#draft?.parent ? `n:${this.#draft.parent}` : this.#draft ? `c:${this.#draft.category}` : null) : key;
+    const d = this.#draft;
+    const first = causeChildren(this.#idx, null, "")[0];
+    const back = key === "d" ? (d?.parent ? this.#land(d.parent, d.category) : d && !this.#whys ? `c:${d.category}` : first ? spotKey(this.#idx, first.id, "") : null) : key;
     if (key === "d") this.#draft = null;
     else this.#edit = null;
     if (back) this.#active = back;
@@ -983,15 +1159,21 @@ export class NxCauses extends Base {
     this.#announce();
   }
 
-  async #remove(node: CauseNode, origin: Element | null): Promise<void> {
+  /** Quita un porqué (con lo que cuelga, y de todas sus categorías) desde su tarjeta `key`. */
+  async #remove(node: CauseNode, key: string, origin: Element | null): Promise<void> {
     if (this.readonly || this.disabled || this.#isTemp(node.id)) return;
     const L = this.#labels;
     const n = causeDescendants(this.#idx, node.id).size;
-    const after = node.parent ? `n:${node.parent}` : `c:${node.category}`;
+    const cat = spotOf(this.#idx, key)?.category ?? "";
+    const parent = causeParent(this.#idx, node.id, cat);
+    const after = parent ? this.#land(parent, cat) : this.#whys ? null : `c:${cat}`;
+    const others = (this.#idx.cats.get(node.id) ?? []).filter((c) => c && c !== cat).map((c) => this.#category(c)?.label ?? c);
+    let message = fill(n ? L.removeMessageMany : L.removeMessage, { answer: short(node.answer), n });
+    if (others.length) message += ` ${fill(L.removeAlso, { categories: others.join(", ") })}`;
     const { nxConfirm } = await import("../confirm/index");
-    const ok = await nxConfirm({ heading: L.removeTitle, message: fill(n ? L.removeMessageMany : L.removeMessage, { answer: short(node.answer), n }), confirmLabel: L.remove, cancelLabel: L.cancel, hold: 0, origin });
+    const ok = await nxConfirm({ heading: L.removeTitle, message, confirmLabel: L.remove, cancelLabel: L.cancel, hold: 0, origin });
     if (!ok || !this.#idx.byId.has(node.id)) return;
-    if (this.#mutate({ op: "remove", id: node.id }, after, after)) this.#refocusItem(after);
+    if (this.#mutate({ op: "remove", id: node.id }, after ?? "p", after) && after) this.#refocusItem(after);
   }
 
   /** Teclado: el árbol (foco itinerante y atajos) y el editor (Ctrl/⌘+Enter guarda, Esc cancela). */
@@ -1022,19 +1204,22 @@ export class NxCauses extends Base {
     }
     if (t.getAttribute("role") !== "treeitem" || this.#drag?.on) return;
     const key = t.dataset.key ?? "";
-    const isNode = key.startsWith("n:");
-    const node = isNode ? this.#idx.byId.get(key.slice(2)) : undefined;
+    const spot = spotOf(this.#idx, key);
+    const node = spot ? this.#idx.byId.get(spot.id) : undefined;
+    const cat = spot?.category ?? key.slice(2);
     const go = (k: string | null | undefined) => {
       if (!k) return;
       e.preventDefault();
       this.#setActive(k, true);
     };
-    const sibs = (): string[] => (node ? causeChildren(this.#idx, node.parent ?? null, node.category).map((n) => `n:${n.id}`) : this.#data.categories.map((c) => `c:${c.id}`));
+    const parent = node ? causeParent(this.#idx, node.id, cat) : null;
+    const sibs = (): string[] => (node ? causeChildren(this.#idx, parent, cat).map((n) => spotKey(this.#idx, n.id, cat)) : this.#data.categories.map((c) => `c:${c.id}`));
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     switch (e.key) {
       case "ArrowDown":
       case "ArrowUp": {
-        const s = sibs();
+        // La cadena de 5 porqués va de arriba abajo: las flechas siguen el orden en que se ve.
+        const s = this.#whys ? [...this.#items.keys()] : sibs();
         const i = s.indexOf(key) + (e.key === "ArrowDown" ? 1 : -1);
         return go(s[i]);
       }
@@ -1045,15 +1230,15 @@ export class NxCauses extends Base {
         return go(s[s.length - 1]);
       }
       case "ArrowRight": {
-        const kids = node ? causeChildren(this.#idx, node.id) : causeChildren(this.#idx, null, key.slice(2));
-        return go(kids[0] ? `n:${kids[0].id}` : null);
+        const kids = causeChildren(this.#idx, node ? node.id : null, cat);
+        return go(kids[0] ? spotKey(this.#idx, kids[0].id, cat) : null);
       }
       case "ArrowLeft":
-        return go(node ? (node.parent ? `n:${node.parent}` : `c:${node.category}`) : null);
+        return go(node ? (parent ? spotKey(this.#idx, parent, cat) : this.#whys ? null : `c:${cat}`) : null);
       case "Enter":
         if (!plain) return;
         e.preventDefault();
-        if (node) return this.#startEdit(node.id);
+        if (node) return this.#startEdit(node.id, key);
         this.#draftAt(key);
         return;
       case "Insert":
@@ -1072,7 +1257,7 @@ export class NxCauses extends Base {
       case "Delete":
         if (!node) return;
         e.preventDefault();
-        void this.#remove(node, t);
+        void this.#remove(node, key, t);
         return;
     }
   }
@@ -1083,10 +1268,12 @@ export class NxCauses extends Base {
     const t = e.target as Element;
     const card = t.closest?.<HTMLElement>(".nx-causes__card");
     const key = card?.dataset.key;
-    if (e.button !== 0 || !card || !key?.startsWith("n:") || this.#drag || this.readonly || this.disabled) return;
-    if (t.closest("button, input, textarea, a, select") || card.classList.contains("is-editing") || this.#isTemp(key.slice(2))) return;
+    const spot = key ? spotOf(this.#idx, key) : null;
+    // En los 5 porqués no se arrastra: la cadena es una sola.
+    if (e.button !== 0 || !card || !spot || this.#drag || this.readonly || this.disabled || this.#whys) return;
+    if (t.closest("button, input, textarea, a, select, label") || card.classList.contains("is-editing") || this.#isTemp(spot.id)) return;
     const r = card.getBoundingClientRect();
-    const d: Drag = { id: key.slice(2), card, pid: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType === "touch", timer: 0, raf: 0, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    const d: Drag = { id: spot.id, from: spot.category, card, pid: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType === "touch", timer: 0, raf: 0, dx: e.clientX - r.left, dy: e.clientY - r.top };
     this.#drag = d;
     if (d.touch) d.timer = window.setTimeout(() => this.#drag === d && this.#startDrag(e.clientX, e.clientY), PRESS_MS);
     addEventListener("pointermove", this.#onMove, { passive: false });
@@ -1171,11 +1358,11 @@ export class NxCauses extends Base {
     d.target = undefined;
     if (!over) return;
     const key = over.dataset.key!;
-    if (key === "d") return;
-    const parent = key.startsWith("n:") ? key.slice(2) : null;
-    const node = parent ? this.#idx.byId.get(parent) : undefined;
-    const category = node ? node.category : key.slice(2);
-    d.ok = (!parent || !this.#isTemp(parent)) && canMove(this.#idx, d.id, parent, category, this.maxDepth, this.#data.categories);
+    if (key === "d" || key === "p") return;
+    const spot = spotOf(this.#idx, key);
+    const parent = spot?.id ?? null;
+    const category = spot ? spot.category : key.slice(2);
+    d.ok = (!parent || !this.#isTemp(parent)) && canMove(this.#idx, d.id, parent, category, this.maxDepth, this.#data.categories, d.from);
     d.target = key;
     over.setAttribute("data-drop", d.ok ? "ok" : "no");
   }
@@ -1201,11 +1388,14 @@ export class NxCauses extends Base {
     setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
     if (!drop || !d.target) return;
     if (!d.ok) return this.#say(this.#labels.noDrop);
-    const parent = d.target.startsWith("n:") ? d.target.slice(2) : null;
-    const category = parent ? this.#idx.byId.get(parent)!.category : d.target.slice(2);
-    if (this.#mutate({ op: "move", id: d.id, parent, category }, `n:${d.id}`, `n:${d.id}`)) {
+    const spot = spotOf(this.#idx, d.target);
+    const parent = spot?.id ?? null;
+    const category = spot ? spot.category : d.target.slice(2);
+    // Solo cambia la categoría de la tarjeta arrastrada: las demás del porqué se quedan.
+    const cats = movedCats(this.#idx.cats.get(d.id) ?? [], d.from, category, this.#data.categories);
+    if (this.#mutate({ op: "move", id: d.id, parent, category: catValue(cats) }, `n:${d.id}`, undefined, category)) {
       this.#say(this.#labels.moved);
-      this.#refocusItem(`n:${d.id}`);
+      if (this.#active) this.#refocusItem(this.#active);
     }
   }
 }

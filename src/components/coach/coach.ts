@@ -14,7 +14,7 @@ import { emit, h, safeEndpoint } from "../../core/dom";
 import { glyph } from "../../core/icons";
 import { mergeLabels } from "../../core/labels";
 import { waitEl } from "../../core/wait";
-import type { CausesData } from "../causes/types";
+import type { CausesData, CausesMethod } from "../causes/types";
 import { COACH_DELAY, cleanCoachResponse, coachFocus, coachKey } from "./logic";
 import type { CoachErrorDetail, CoachFocus, CoachIntent, CoachKind, CoachLabels, CoachRequestDetail, CoachResponse, CoachSuggestion, CoachUseDetail } from "./types";
 
@@ -135,7 +135,8 @@ export class NxCoach extends Base {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ intent: it, focus: f }),
+        // `method`: si el mapa es de 5 porqués o por categorías (la IA pregunta distinto).
+        body: JSON.stringify({ intent: it, focus: f, method: this.#causes()?.method ?? "categories" }),
         signal: ac.signal,
       });
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
@@ -242,7 +243,7 @@ export class NxCoach extends Base {
     });
   }
 
-  #causes(): (HTMLElement & { causes?: CausesData; draftChild?: (id: string, q?: string) => boolean }) | null {
+  #causes(): (HTMLElement & { causes?: CausesData; method?: CausesMethod; draftChild?: (id: string, q?: string) => boolean }) | null {
     return this.for ? (document.getElementById(this.for) as (HTMLElement & { causes?: CausesData }) | null) : null;
   }
 

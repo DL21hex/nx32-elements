@@ -21,7 +21,7 @@ describe("coach", () => {
   });
 
   it("coachFocus arma el foco con el nivel, la marca y la evidencia", () => {
-    expect(coachFocus(causes, "b")).toEqual({ id: "b", question: "¿Por qué la bomba?", answer: "Filtro tapado", category: "maq", depth: 2, root: true, evidence: 0 });
+    expect(coachFocus(causes, "b")).toEqual({ id: "b", question: "¿Por qué la bomba?", answer: "Filtro tapado", category: "maq", categories: ["maq"], depth: 2, root: true, evidence: 0 });
     expect(coachFocus(causes, "a")).toMatchObject({ depth: 1, root: false, evidence: 2 });
     expect(coachFocus(causes, "zz")).toBeNull();
     expect(coachFocus(null, "a")).toBeNull();

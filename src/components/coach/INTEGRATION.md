@@ -11,11 +11,16 @@ la respuesta limpia; sin DOM), `types.ts`, `coach.css`, `index.ts`. Pruebas:
 
 ## El protocolo
 
-`POST {endpoint}` `{intent: "next" | "review", focus: {id, question, answer, category, depth, root,
-evidence} | null}` → `{suggestions: [{id, kind: "question" | "warning" | "tip", text, target?, use?:
-{value}}], note?}` o `{error}` (también con un 4xx/5xx).
+`POST {endpoint}` `{intent: "next" | "review", method: "categories" | "whys", focus: {id, question,
+answer, category, categories, depth, root, evidence} | null}` → `{suggestions: [{id, kind: "question"
+| "warning" | "tip", text, target?, use?: {value}}], note?}` o `{error}` (también con un 4xx/5xx).
 
-- `category` es el `id` de la categoría; `depth` es 1 para el primer porqué.
+- `method` es el del `<nx-causes>` de `for` (`categories` sin él): el servidor sabe si pregunta por
+  categorías o por una sola cadena.
+- `categories` son las categorías del nodo (un porqué puede estar en varias); `category` es la
+  primera (`""` en `whys`); `depth` es 1 para el primer porqué.
+- En `whys` con la cadena vacía, una sugerencia con `target` que no es un nodo (el problema) abre
+  el primer porqué con esa pregunta.
 - Una sugerencia sin texto se descarta; un `kind` desconocido pasa a `tip`; un `id` repetido se
   desambigua. Hasta 20.
 - `nx-coach-request` `{intent, focus}` sale antes, cancelable: cancelado, no se pide.

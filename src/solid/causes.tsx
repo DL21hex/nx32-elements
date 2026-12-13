@@ -3,17 +3,23 @@ import { splitProps, type JSX } from "solid-js";
 import "./jsx";
 import "../components/causes/index";
 import type { NxCauses } from "../components/causes/causes";
-import type { CauseCategory, CauseNode, CausesChangeDetail, CausesData, CausesErrorDetail, CausesEvidenceDetail, CausesLabels, CausesOp, CausesOpDetail, CausesSelectDetail, CausesView, CausesViewDetail } from "../components/causes/types";
+import type { CauseCategory, CauseNode, CausesChangeDetail, CausesData, CausesErrorDetail, CausesEvidenceDetail, CausesLabels, CausesMethod, CausesOp, CausesOpDetail, CausesSelectDetail, CausesView, CausesViewDetail } from "../components/causes/types";
 
-export type { CauseCategory, CauseNode, CausesChangeDetail, CausesData, CausesErrorDetail, CausesEvidenceDetail, CausesLabels, CausesOp, CausesOpDetail, CausesSelectDetail, CausesView, CausesViewDetail, NxCauses };
+export type { CauseCategory, CauseNode, CausesChangeDetail, CausesData, CausesErrorDetail, CausesEvidenceDetail, CausesLabels, CausesMethod, CausesOp, CausesOpDetail, CausesSelectDetail, CausesView, CausesViewDetail, NxCauses };
 
 export interface CausesProps extends Omit<JSX.HTMLAttributes<NxCauses>, "onChange" | "onError" | "onSelect" | "children"> {
   /** El mapa: `{problem, categories, nodes}`. */
   causes?: CausesData | null;
   /** `POST {endpoint}` `{op, …}` → `{causes}`. Sin él, todo es local (eventos). */
   endpoint?: string;
+  /** `categories` (por defecto: 6M / espina de pescado) o `whys` (los 5 porqués: una sola cadena). */
+  method?: CausesMethod;
   /** `tree` (por defecto) o `fishbone`. */
   view?: CausesView;
+  /** Sin el conmutador árbol / espina: siempre en `view`. */
+  fixedView?: boolean;
+  /** «Descartar» una categoría sin escribir el motivo (dice «No aplica»). */
+  optionalReason?: boolean;
   readonly?: boolean;
   disabled?: boolean;
   /** Cuántos porqués caben en una rama (9). */
@@ -32,14 +38,17 @@ export interface CausesProps extends Omit<JSX.HTMLAttributes<NxCauses>, "onChang
 }
 
 export function Causes(props: CausesProps): JSX.Element {
-  const [local, rest] = splitProps(props, ["causes", "endpoint", "view", "readonly", "disabled", "maxDepth", "locale", "labels", "onSelect", "onOp", "onChange", "onEvidence", "onError", "onView", "children"]);
+  const [local, rest] = splitProps(props, ["causes", "endpoint", "method", "view", "fixedView", "optionalReason", "readonly", "disabled", "maxDepth", "locale", "labels", "onSelect", "onOp", "onChange", "onEvidence", "onError", "onView", "children"]);
   return (
     <nx-causes
       {...rest}
       prop:causes={local.causes ?? undefined}
       prop:labels={local.labels}
       attr:endpoint={local.endpoint}
+      attr:method={local.method === "whys" ? "whys" : undefined}
       attr:view={local.view}
+      bool:fixed-view={!!local.fixedView}
+      bool:optional-reason={!!local.optionalReason}
       attr:max-depth={local.maxDepth === undefined ? undefined : String(local.maxDepth)}
       attr:locale={local.locale}
       bool:readonly={!!local.readonly}

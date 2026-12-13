@@ -8,7 +8,9 @@ esquema vertical por categoría.
 Archivos: `causes.ts` (el elemento), `logic.ts` (limpiar, el árbol, contar, `nextQuestion`,
 `canMove`, `applyCauseOp`, la disposición del árbol; sin DOM), `causes-fishbone.ts` (la
 disposición de la espina, con `import()` al pasar a esa vista), `types.ts`, `causes.css`,
-`index.ts`. Pruebas: `test/causes.logic.test.ts`, `test/causes.dom.test.ts`. Solid:
+`index.ts`. Pruebas: `test/causes.logic.test.ts`, `test/causes.dom.test.ts`,
+`test/causes.methods.test.ts` y `test/causes.methods.dom.test.ts` (métodos, varias categorías,
+dos mapas en una página). Solid:
 `src/solid/causes.tsx`. Galería: `#/causes` («Análisis de causas», con `<nx-evidence>` y
 `<nx-coach>`).
 
@@ -24,6 +26,18 @@ by?}}], nodes: [{id, parent?, category, question, answer, root?, evidence?, auth
 - `evidence` (0 o ausente = hipótesis, con borde punteado). `root` marca la causa raíz: el
   componente solo la ofrece en una hoja.
 - El getter `causes` devuelve lo que se ve, con lo que está en camino al servidor encima.
+- **Varias categorías**: `category` es un `id` o una lista (`["mano", "met"]`, ordenada como
+  `categories`; una que no existe se quita, y si no queda ninguna, el nodo se descarta). El nodo es
+  uno solo y se pinta en cada una: bajo su padre donde el padre también está, como primer porqué
+  donde no. Un `parent` que no comparte ninguna categoría con el nodo lo deja como primer porqué.
+  El índice (`indexCauses`) separa los hijos por categoría: `causeChildren(idx, padre, categoría?)`,
+  `causeParent(idx, id, categoría?)`, `causeDepth`/`causePath` por categoría. Cada tarjeta es un
+  lugar: `causeSpotKey(idx, id, categoría)` (`id` en su primera categoría, `id␟categoría` en las
+  demás; `␟` es U+001F, que un `id` no puede llevar) y `causeSpotOf(idx, key)` al revés.
+- **`method="whys"`** (cinco porqués): sin `categories`; `cleanCauses(causes, "whys")` quita
+  `category` de los nodos y un `parent` solo necesita existir. Cambiar `method` vuelve a limpiar lo
+  último que llegó (los datos de un método no sirven en el otro).
+- `dismissed.reason` puede ser `""` (con `optional-reason`): la categoría dice «No aplica».
 
 ## El protocolo
 
@@ -33,13 +47,15 @@ estaba, el mensaje queda junto al nodo («No se guardó: …») y sale `nx-cause
 
 | `op` | Cuerpo |
 |---|---|
-| `add` | `{parent?, category, question?, answer}` |
-| `update` | `{id, question?, answer?}` (solo lo que cambió) |
+| `add` | `{parent?, category?, question?, answer}` (sin `category`, la del padre; en `whys` no va) |
+| `update` | `{id, question?, answer?, category?}` (solo lo que cambió) |
 | `root` | `{id, root: boolean}` |
-| `move` | `{id, parent: id \| null, category}` |
+| `move` | `{id, parent: id \| null, category}` (la lista entera de categorías del nodo) |
 | `remove` | `{id}` (el servidor quita también lo que cuelga) |
-| `dismiss` | `{category, reason}` |
+| `dismiss` | `{category, reason}` (`reason` puede ser `""` con `optional-reason`) |
 | `undismiss` | `{category}` |
+
+`category` es un `id` (una sola) o una lista (varias), igual que en los datos.
 
 - **Optimista y en orden.** Cada operación se ve al instante y sale una a la vez, en el orden en que
   se hizo. Un `add` crea un nodo provisional (ocupado, sin acciones) hasta que llega el mapa; su `id`
@@ -51,6 +67,10 @@ estaba, el mensaje queda junto al nodo («No se guardó: …») y sale `nx-cause
 - Sin `endpoint` todo es local: el cambio se aplica aquí y sale en `nx-causes-change`.
 - Lo local imita a un servidor sensato: agregar un hijo a una causa raíz le quita la marca, mover
   un nodo se lleva a sus hijos a la otra categoría y quitarlo quita su rama.
+- **Cambiar las categorías de un nodo** (`update` o `move` con `category`): lo que cuelga de él
+  pierde las que el nodo dejó y gana las que sumó; si a un descendiente no le queda ninguna, toma
+  las del nodo. Arrastrar una tarjeta de un nodo en varias categorías solo cambia la de esa tarjeta
+  (`causeMovedCats(cats, de, a)`): el `move` lleva la lista resultante.
 
 ## Interacción
 
@@ -63,8 +83,19 @@ estaba, el mensaje queda junto al nodo («No se guardó: …») y sale `nx-cause
 - `draftChild(id, question?)` hace lo mismo desde código (lo usa `<nx-coach>`): con el `id` de un
   nodo, un hijo; con el de una categoría, un primer porqué. `false` si no se puede (solo lectura,
   la rama llegó a `max-depth`, no existe, categoría descartada).
-- Una categoría sin ramas muestra «Abrir rama» y «Descartar» (pide el motivo); una con ramas, «Otro
-  porqué»; una descartada, su motivo y «Volver a considerar».
+- Una categoría sin ramas muestra «Abrir rama» y «Descartar» (pide el motivo; con
+  `optional-reason`, opcional); una con ramas, «Otro porqué»; una descartada, su motivo (o «No
+  aplica») y «Volver a considerar».
+- **Varias categorías al escribir**: el editor de un porqué (nuevo o editado) muestra «Va en», las
+  casillas de las categorías abiertas (solo si hay más de una); Guardar se apaga sin ninguna. Cada
+  tarjeta de un nodo en varias dice «También en …» con las otras. Quitarlo avisa «También sale de
+  …». Los errores de un nodo se ven en su primera tarjeta.
+- **`method="whys"`**: el problema arriba con «Primer porqué» (si no hay ninguno), y la cadena hacia
+  abajo, numerada, con el camino a la causa raíz resaltado. «Siguiente porqué» solo en el último
+  (una sola cadena); sin arrastre ni conmutador de vista; ↑/↓ recorren la cadena.
+  `draftChild(id)` con un `id` que no es de un nodo (el del problema) abre el primer porqué, si la
+  cadena está vacía: así `<nx-coach>` también propone la primera pregunta.
+- **`fixed-view`**: sin el conmutador; la vista es la de `view`.
 - **Teclado**: `role="tree"` con foco itinerante (un solo `tabindex="0"`). ← padre, → primer hijo,
   ↑/↓ hermanos, Inicio/Fin el primero y el último. Enter edita la respuesta (en una categoría, abre
   una rama), Ctrl/⌘+Enter guarda, Esc cancela, Insert o «n» = siguiente porqué, «r» = causa raíz,
@@ -94,5 +125,5 @@ DOM. `--nx-causes-height` (640 px) es el alto máximo del lienzo.
 
 ## BDUI
 
-`Causes: "causes"` en `src/bdui.ts`. Props: `causes`, `endpoint`, `view`, `readonly`, `disabled`,
-`maxDepth`, `locale`, `labels`.
+`Causes: "causes"` en `src/bdui.ts`. Props: `causes`, `endpoint`, `method`, `view`, `fixedView`,
+`optionalReason`, `readonly`, `disabled`, `maxDepth`, `locale`, `labels`.

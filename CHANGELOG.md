@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 0.35.1 — 2026-12-13
+
+- **`<nx-uploads>` dentro de un `<nx-dialog>`: cerrar con todo cargado ya no pide «Descartar».**
+  El diálogo se marcaba con cambios al elegir archivos (el `change` de su `<input type="file">`) y
+  la marca no se iba aunque todos se cargaran. Ahora `<nx-uploads>` lleva su propia cuenta, como
+  `<nx-form>`: `dirty` (archivos en cola, subiendo o con error) y `markClean()` (suelta los que
+  estaban en cola o con error; lo que sube termina). El diálogo la suma a la suya y la limpia al
+  abrirse y al «Descartar».
+
 ## 0.35.0 — 2026-12-13
 
 - **`<nx-uploads>`: muchos archivos de una vez, cada uno con su resultado.** Se sueltan o se

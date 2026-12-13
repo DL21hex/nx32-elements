@@ -13,6 +13,10 @@
  * que se agrega mientras corre se suma a la cola. «Pausar» deja terminar lo que va y no empieza
  * más. Al vaciarse sale `nx-uploads-done`; cada cambio, `nx-uploads-change`. `removeFile(id)` quita
  * uno de la lista y `clear()` la vacía (nunca lo que está subiendo).
+ *
+ * Dentro de un `<nx-dialog>` lleva su propia cuenta de lo pendiente (`dirty`, `markClean()`), como
+ * un `<nx-form>`: su `<input type="file">` no marca el diálogo, que solo avisa al cerrar si queda
+ * algo en cola, subiendo o con error.
  */
 import { attrProps, Base, boolAttr, upgrade } from "../../core/define";
 import { emit, h, setAttr } from "../../core/dom";
@@ -162,6 +166,24 @@ export class NxUploads extends Base {
   /** La cola corre o hay archivos subiendo (para no dejar cerrar un panel a mitad de camino). */
   get running(): boolean {
     return this.#active || this.#items.some((e) => e.state === "running");
+  }
+  /**
+   * Hay archivos que no se cargaron: en cola, subiendo o con error. Un `<nx-dialog>` lo suma a su
+   * propio `dirty` (como el de un `<nx-form>`): cerrar el panel con todo cargado no pide confirmar, y
+   * con algo pendiente sí. Elegir archivos no marca el diálogo por su cuenta: la cuenta es esta.
+   */
+  get dirty(): boolean {
+    return this.#items.some((e) => e.state === "queued" || e.state === "running" || e.state === "failed");
+  }
+  /**
+   * Suelta lo que no se cargó y no está subiendo (en cola y con error). Lo llama un `<nx-dialog>` al
+   * abrirse, al descartar y al pasar de registro. Lo que sube termina; lo cargado queda en la lista.
+   */
+  markClean(): void {
+    const keep = this.#items.filter((e) => e.state !== "queued" && e.state !== "failed");
+    if (keep.length === this.#items.length) return;
+    this.#items = keep;
+    this.#pump();
   }
 
   // ---------------------------------------------------------------- API

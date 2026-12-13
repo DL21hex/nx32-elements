@@ -987,6 +987,8 @@ Cuatro formas de hacer lo que hoy se hace con un modal, cada una para su caso:
   el diálogo la suma a la suya, también la de una pestaña oculta: guardar una pestaña (la app le
   vuelve a asignar `values` y pone `dialog.dirty = false`) no deja sin aviso a otra con cambios. Al
   abrirse, al «Descartar» y al pasar de registro, los formularios quedan limpios (`markClean()`).
+  Un `<nx-uploads>` de adentro también lleva la suya: lo pendiente son los archivos que no se
+  cargaron, no haberlos elegido (su `<input type="file">` no pone la marca del diálogo).
   Para negarse a cerrar mientras guarda, la app cancela `nx-dialog-beforeclose`, que sale antes del
   aviso de cambios; `nx-dialog-close` sale después, cuando ya se va a cerrar.
 - **B · Paneles apilados.** `mode="panel"`: cada nivel se apila sobre el anterior (pedido →
@@ -1029,7 +1031,7 @@ if (await nxConfirm({ heading: "Anular OC-2291", impact: "/compras/oc/2291/impac
 
 | | |
 |---|---|
-| `<nx-dialog>` | `heading`, `description`, `mode` (`modal` / `panel`), `size` (`sm` / `md` / `lg` / `full`), `persistent`, `url`, `open`, `dirty` (la marca propia O algún `<nx-form>` de adentro con `dirty`, también en una pestaña oculta; `dirty = false` solo quita la marca propia), `loading` (la espera común mientras llega el registro), `labels` · `show(origen?)` → promesa con el valor, `close(valor?)` → si cerró · `nx-dialog-beforeclose` `{reason, value}` (cancelable, en todo intento de cierre y ANTES del aviso de cambios: la app se niega ahí mientras guarda), `nx-dialog-close` `{reason, value}` (cancelable, cuando ya se va a cerrar), `nx-open-change` · mientras está arriba, el fondo queda `inert` (no los avisos ni la paleta) · cabecera de ficha (`avatar`, `badge`, `badges`, `nav`, `actions`): ver [La ficha lateral](#la-ficha-lateral-nx-tabs-nx-fields-nx-notice-y-nx-badge) |
+| `<nx-dialog>` | `heading`, `description`, `mode` (`modal` / `panel`), `size` (`sm` / `md` / `lg` / `full`), `persistent`, `url`, `open`, `dirty` (la marca propia O algún `<nx-form>` de adentro con `dirty`, también en una pestaña oculta, O un `<nx-uploads>` con archivos sin cargar; `dirty = false` solo quita la marca propia), `loading` (la espera común mientras llega el registro), `labels` · `show(origen?)` → promesa con el valor, `close(valor?)` → si cerró · `nx-dialog-beforeclose` `{reason, value}` (cancelable, en todo intento de cierre y ANTES del aviso de cambios: la app se niega ahí mientras guarda), `nx-dialog-close` `{reason, value}` (cancelable, cuando ya se va a cerrar), `nx-open-change` · mientras está arriba, el fondo queda `inert` (no los avisos ni la paleta) · cabecera de ficha (`avatar`, `badge`, `badges`, `nav`, `actions`): ver [La ficha lateral](#la-ficha-lateral-nx-tabs-nx-fields-nx-notice-y-nx-badge) |
 | `nxToast()` | `{message, tone?, undo?, action?, duration?, signal?}` → `"undo"`, `"action"`, `"timeout"` o `"dismiss"`. Abortar `signal` lo cierra con `"dismiss"`. El mismo aviso (texto, tono y acción; sin `undo`, que confirma cada acción) pedido otra vez mientras se ve no se apila: el que está vuelve a empezar su tiempo y la nueva promesa termina con él (abortar el `signal` de una llamada la termina a ella, y cierra el aviso si nadie más lo espera). Se pausa con el mouse o el foco encima; al cerrar la página, los pendientes terminan como `"timeout"`. Un `tone` desconocido es neutro; `duration` se acota a lo que acepta `setTimeout` (0 = hasta cerrarlo; por defecto 5 s, 7 s con `undo`, y un error, `tone: "danger"`, hasta cerrarlo con su ×). Cada aviso se anuncia una vez, en una región viva aparte de la lista (de alerta si es un error) |
 | `nxConfirm()` | `{heading, message?, impact?, body?, confirmLabel?, tone?, hold?, failOpen?}` → `true` / `false`. Con `impact` como URL (mismo origen o `allowOrigins`) falla cerrado: si hay un error de red o del servidor, un evento `error` o el stream termina sin `done`, no se puede confirmar; `failOpen: true` deja confirmar igual, con el aviso a la vista |
 | `<nx-button hold>` | Mantener pulsado (ms, 1000 por defecto) para activarlo; con teclado, mantener Enter o Espacio |
@@ -1874,6 +1876,11 @@ se reintenta sin volver a empezar.
   «Reintentar N con error» (`retry()`, o `retry(id)`). `removeFile(id)` y «Vaciar la lista»
   (`clear()`) nunca quitan lo que está subiendo. `running` dice si la cola corre o hay archivos
   subiendo (para no dejar cerrar un panel a mitad de camino).
+- **Dentro de un `<nx-dialog>`.** `dirty` dice si quedan archivos sin cargar (en cola, subiendo o
+  con error) y el diálogo lo suma al suyo: con todo cargado, cerrar no pide confirmar; con algo
+  pendiente, sale «Tienes cambios sin guardar». Elegir archivos no marca el diálogo por su cuenta.
+  `markClean()` (que el diálogo llama al abrirse y al «Descartar») suelta lo que estaba en cola o
+  con error; lo que sube termina y lo cargado queda en la lista.
 - **Eventos.** `nx-uploads-change` `{items, summary, running}` con cada cambio; `nx-uploads-done`
   `{items, summary}` al vaciarse la cola (o al terminar lo que iba tras «Pausar»). `items` (solo
   lectura) es la lista sin los `File`: `{id, name, size, state, message, tone?, href?, attempts}`.

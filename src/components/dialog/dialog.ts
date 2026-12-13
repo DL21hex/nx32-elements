@@ -42,6 +42,10 @@ const X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
  *  <nx-explain> o de <nx-trend>, un recorrido). De estos últimos, solo los que se abrieron después
  *  del diálogo (ver `layer()`). */
 const LAYER = "nx-toaster, nx-command, body > :popover-open:not(nx-dialog)";
+/** Los de adentro que llevan su propia cuenta de cambios sin guardar (`dirty`) y la saben poner en
+ *  cero (`markClean()`): un formulario, y una lista de archivos por subir (lo pendiente es lo que no
+ *  se cargó, no haber elegido archivos). Lo que pasa dentro de ellos no pone la marca propia. */
+const OWN_COUNT = "nx-form, nx-uploads";
 /** Cuánto vale «lo último que se pulsó» como origen de un `show()` sin foco (ms). */
 const INVOKER_TTL = 10_000;
 /** Cerrar arrastrando: esta distancia (px), o un gesto rápido. */
@@ -310,14 +314,15 @@ export class NxDialog extends Base {
   }
   /**
    * Hay cambios sin guardar: la marca propia (se pone sola al escribir en un campo del autor que no
-   * es de un `<nx-form>`, o la app con `dirty = true`) O algún `<nx-form>` de adentro con `dirty`,
-   * también el de una pestaña oculta. `dirty = false` (al guardar) solo quita la marca propia: un
+   * es de un `<nx-form>` ni de un `<nx-uploads>`, o la app con `dirty = true`) O algún `<nx-form>`
+   * de adentro con `dirty`, también el de una pestaña oculta, o un `<nx-uploads>` con archivos que
+   * no se cargaron. `dirty = false` (al guardar) solo quita la marca propia: un
    * formulario se da por guardado cuando la app le vuelve a asignar sus `values`, así que guardar
    * una pestaña no deja sin aviso a otra con cambios. Al abrirse, al descartar y al pasar de
    * registro, todo empieza limpio (los formularios, con `markClean()`).
    */
   get dirty(): boolean {
-    return this.#dirty || this.#forms().some((f) => f.dirty === true);
+    return this.#dirty || this.#counted().some((f) => f.dirty === true);
   }
   set dirty(v: boolean) {
     this.#dirty = !!v;
@@ -720,8 +725,9 @@ export class NxDialog extends Base {
       const t = e.target as Element;
       if (this.#head!.contains(t) || this.#guard!.contains(t) || t.closest?.("[data-nx-ephemeral]")) return;
       // Un `<nx-form>` lleva su propia cuenta (`dirty`), que sabe cuándo escribir y borrar es no
-      // cambiar nada: lo de adentro no pone la marca propia.
-      if ((t.closest?.("nx-form") as { dirty?: unknown } | null)?.dirty !== undefined) return;
+      // cambiar nada; un `<nx-uploads>`, la de lo que falta cargar (elegir archivos y que se carguen
+      // todos no deja nada pendiente): lo de adentro no pone la marca propia.
+      if ((t.closest?.(OWN_COUNT) as { dirty?: unknown } | null)?.dirty !== undefined) return;
       if (e.type === "nx-grid-change" && e.defaultPrevented) return;
       this.#dirty = true;
     };
@@ -788,16 +794,17 @@ export class NxDialog extends Base {
     return true;
   }
 
-  /** Los `<nx-form>` de este diálogo (no los de otro diálogo de adentro), también los ocultos. */
-  #forms(): { dirty?: unknown; markClean?: () => void }[] {
+  /** Los `<nx-form>` y `<nx-uploads>` de este diálogo (no los de otro diálogo de adentro), también
+   *  los ocultos: los que llevan su propia cuenta (`OWN_COUNT`). */
+  #counted(): { dirty?: unknown; markClean?: () => void }[] {
     if (!this.#built) return [];
-    return [...this.querySelectorAll("nx-form")].filter((f) => f.closest("nx-dialog") === this) as { dirty?: unknown; markClean?: () => void }[];
+    return [...this.querySelectorAll(OWN_COUNT)].filter((f) => f.closest("nx-dialog") === this) as { dirty?: unknown; markClean?: () => void }[];
   }
 
   /** Empezar limpio: sin la marca propia y con los formularios dando lo que se ve por cargado. */
   #clean(): void {
     this.#dirty = false;
-    for (const f of this.#forms()) if (f.dirty === true) f.markClean?.();
+    for (const f of this.#counted()) if (f.dirty === true) f.markClean?.();
     this.#showGuard(false);
   }
 

@@ -31,3 +31,8 @@ README; aquí, dónde vive y por qué es así.
 - **Un `settle` dentro del manejador del evento es válido**: la cola es reentrante y no saca dos
   veces el mismo archivo (prueba «un settle dentro del manejador…»).
 - **`removeFile`, no `remove`**: `remove()` es de todo `Element` y sacaría el componente del DOM.
+- **En un `<nx-dialog>`, lo pendiente es lo que no se cargó** (0.35.1). El diálogo ponía su marca
+  de cambios con el `change` del `<input type="file">` escondido y no la quitaba nunca: cargar 35
+  TXT y cerrar pedía «Descartar». Ahora `<nx-uploads>` lleva su cuenta como `<nx-form>` (`dirty`:
+  en cola, subiendo o con error; `markClean()`: suelta lo que no salió) y el diálogo la consulta
+  (`OWN_COUNT` en `dialog.ts`). Un archivo con error cuenta: cerrar perdería «Reintentar».

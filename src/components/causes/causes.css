@@ -362,6 +362,17 @@ nx-causes[data-fishbone] .nx-causes__a {
   &.is-saving {
     font-style: italic;
   }
+  /* «También en Mano de obra»: el mismo porqué está en otra categoría. */
+  &.is-also {
+    color: var(--nx-muted-foreground);
+  }
+}
+/* Con «También en…», la respuesta cerrada cede un renglón: la tarjeta es de alto fijo. */
+.nx-causes__card:has(.is-also):not(.is-active) .nx-causes__a {
+  -webkit-line-clamp: 2;
+}
+nx-causes[data-fishbone] .nx-causes__card:has(.is-also):not(.is-active) .nx-causes__a {
+  -webkit-line-clamp: 1;
 }
 .nx-causes__by {
   display: none;
@@ -467,6 +478,43 @@ nx-causes[data-fishbone] .nx-causes__a {
   resize: vertical;
   font-weight: 550;
 }
+/* En qué categorías va el porqué (una o varias). */
+.nx-causes__cats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.nx-causes__cats-t {
+  inline-size: 100%;
+  color: var(--nx-muted-foreground);
+  font-size: 11.5px;
+}
+.nx-causes__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 26px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--nx-border-strong);
+  border-radius: 999px;
+  background: var(--nx-background);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  & input {
+    inline-size: 13px;
+    block-size: 13px;
+    margin: 0;
+    accent-color: var(--nx-primary);
+  }
+  &:has(:checked) {
+    border-color: var(--nx-primary-border);
+    background: var(--nx-primary-soft);
+    color: var(--nx-primary-ink);
+    font-weight: 550;
+  }
+}
 
 /* ---------------------------------------------------------------- arrastre */
 
@@ -536,6 +584,91 @@ nx-causes[data-fishbone] .nx-causes__a {
   .nx-causes__by {
     display: block;
   }
+}
+
+/* ---------------------------------------------------------------- los 5 porqués (method="whys") */
+/* Una sola cadena de arriba abajo, a todo lo ancho: el esquema del árbol (nada va ubicado), con una
+   línea entre un porqué y el siguiente; el camino a la causa raíz, en el color del acento. Una rama
+   que se abre (dos hijos) sí lleva sangría. */
+
+nx-causes[data-whys] {
+  & .nx-causes__stage {
+    max-block-size: none;
+    padding: 12px;
+    overflow: visible;
+  }
+  & .nx-causes__canvas {
+    display: grid;
+    inline-size: auto;
+    block-size: auto;
+    min-inline-size: 0;
+    max-inline-size: 760px;
+  }
+  & .nx-causes__problem,
+  & .nx-causes__card {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    min-block-size: 0;
+  }
+  & .nx-causes__card {
+    cursor: pointer;
+  }
+  & .nx-causes__card.is-active,
+  & .nx-causes__card.is-editing {
+    box-shadow: var(--nx-shadow-card);
+  }
+  & .nx-causes__tree,
+  & .nx-causes__group {
+    position: static;
+    display: grid;
+    pointer-events: auto;
+  }
+  & .nx-causes__group:has(> li + li) {
+    gap: 4px;
+    margin-inline-start: 18px;
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid var(--nx-border);
+  }
+  & .nx-causes__item::before {
+    content: "";
+    display: block;
+    inline-size: 2px;
+    block-size: 14px;
+    margin-inline-start: 20px;
+    background: var(--nx-border-strong);
+  }
+  & .nx-causes__item.is-chain::before {
+    background: var(--nx-primary);
+  }
+  & .nx-causes__q,
+  & .nx-causes__a {
+    display: block;
+    white-space: normal;
+  }
+  & .nx-causes__by {
+    display: block;
+  }
+}
+/* El número de cada porqué en la cadena (1, 2, 3…). */
+.nx-causes__n {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  margin-inline-end: 6px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--nx-hover);
+  color: var(--nx-muted-foreground);
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 1px;
+}
+.is-root .nx-causes__n {
+  background: var(--nx-primary);
+  color: var(--nx-primary-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {

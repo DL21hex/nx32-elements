@@ -10,8 +10,10 @@ export interface CoachFocus {
   id: string;
   question: string;
   answer: string;
-  /** El `id` de su categoría. */
+  /** El `id` de su categoría (la primera, si está en varias; `""` en los 5 porqués). */
   category: string;
+  /** Todas sus categorías (vacío en los 5 porqués). */
+  categories: string[];
   /** 1 = el primer porqué de su categoría. */
   depth: number;
   root: boolean;

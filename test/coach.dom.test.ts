@@ -26,7 +26,7 @@ async function until(check: () => unknown, ms = 2000): Promise<void> {
 }
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 
-type Body = { intent: string; focus: CoachFocus | null };
+type Body = { intent: string; focus: CoachFocus | null; method?: string };
 function ai(reply: (b: Body) => unknown = () => SUGGESTIONS, status = 200) {
   const bodies: Body[] = [];
   vi.stubGlobal(
@@ -77,7 +77,7 @@ describe("<nx-coach>", () => {
     vi.advanceTimersByTime(2);
     vi.useRealTimers();
     await until(() => coach.querySelectorAll(".nx-coach__item").length === 3);
-    expect(bodies).toEqual([{ intent: "next", focus: { id: "b", question: "¿Por qué la bomba se recalentó?", answer: "El filtro estaba tapado", category: "maq", depth: 2, root: false, evidence: 0 } }]);
+    expect(bodies).toEqual([{ intent: "next", focus: { id: "b", question: "¿Por qué la bomba se recalentó?", answer: "El filtro estaba tapado", category: "maq", categories: ["maq"], depth: 2, root: false, evidence: 0 }, method: "categories" }]);
     expect(coach.querySelector(".nx-coach__about")!.textContent).toBe("Sobre: «El filtro estaba tapado»");
     expect(coach.querySelector(".nx-coach__note")!.textContent).toBe("Tres preguntas para el filtro.");
     expect([...coach.querySelectorAll(".nx-coach__item")].map((i) => i.className)).toEqual(["nx-coach__item is-question", "nx-coach__item is-warning", "nx-coach__item is-tip"]);
@@ -96,7 +96,7 @@ describe("<nx-coach>", () => {
   it("«Usar esta pregunta» abre el borrador hijo en el mapa (salvo que la app cancele nx-coach-use)", async () => {
     ai();
     const { causes, coach } = await setup();
-    await coach.ask({ id: "b", question: "", answer: "El filtro estaba tapado", category: "maq", depth: 2, root: false, evidence: 0 });
+    await coach.ask({ id: "b", question: "", answer: "El filtro estaba tapado", category: "maq", categories: ["maq"], depth: 2, root: false, evidence: 0 });
     const uses: CoachUseDetail[] = [];
     coach.addEventListener("nx-coach-use", (e) => uses.push(e.detail), { once: true });
     coach.querySelector<HTMLButtonElement>('[data-a="use"]')!.click();
@@ -114,12 +114,12 @@ describe("<nx-coach>", () => {
   it("«Descartar» la esconde aquí y el foco pasa a la siguiente", async () => {
     ai();
     const { coach } = await setup();
-    await coach.ask({ id: "b", question: "", answer: "x", category: "maq", depth: 2, root: false, evidence: 0 });
+    await coach.ask({ id: "b", question: "", answer: "x", category: "maq", categories: ["maq"], depth: 2, root: false, evidence: 0 });
     coach.querySelector<HTMLButtonElement>('[data-id="q1"] [data-a="dismiss"]')!.click();
     expect([...coach.querySelectorAll(".nx-coach__item")].map((i) => (i as HTMLElement).dataset.id)).toEqual(["w1", "t1"]);
     expect(document.activeElement?.closest("[data-id]")?.getAttribute("data-id")).toBe("w1");
     // Lo descartado no vuelve al repetir desde la caché.
-    await coach.ask({ id: "b", question: "", answer: "x", category: "maq", depth: 2, root: false, evidence: 0 });
+    await coach.ask({ id: "b", question: "", answer: "x", category: "maq", categories: ["maq"], depth: 2, root: false, evidence: 0 });
     expect(coach.querySelectorAll(".nx-coach__item")).toHaveLength(2);
     coach.clear();
     expect(coach.querySelector(".nx-coach__idle")).toBeTruthy();
@@ -133,7 +133,7 @@ describe("<nx-coach>", () => {
     coach.addEventListener("nx-coach-error", (e) => errors.push(e.detail));
     coach.querySelector<HTMLButtonElement>('[data-a="review"]')!.click();
     await until(() => coach.querySelector('[role="alert"]'));
-    expect(bodies).toEqual([{ intent: "review", focus: null }]);
+    expect(bodies).toEqual([{ intent: "review", focus: null, method: "categories" }]);
     expect(coach.querySelector('[role="alert"] p')!.textContent).toBe("La IA no respondió: El modelo no respondió a tiempo");
     expect(errors).toEqual([{ intent: "review", message: "El modelo no respondió a tiempo" }]);
     expect(coach.querySelector(".nx-coach__about")!.textContent).toBe("Todo el análisis");

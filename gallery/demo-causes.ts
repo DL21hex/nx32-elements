@@ -35,7 +35,19 @@ function seed(): CausesData {
       { id: "n2", parent: "n1", category: "maq", question: "¿Por qué la bomba hidráulica se recalentó?", answer: "El filtro de aceite estaba tapado.", evidence: 1 },
       { id: "n3", parent: "n2", category: "maq", question: "¿Por qué el filtro de aceite estaba tapado?", answer: "No hay un plan de cambio de filtros.", root: true },
       { id: "n4", parent: "n1", category: "maq", question: "¿Por qué no se detectó antes?", answer: "El sensor de temperatura no dio alarma." },
-      { id: "n5", category: "man", question: "¿Qué de las personas influyó?", answer: "El operador nuevo no conocía la alarma manual." },
+      // Un porqué en dos categorías: se ve en las dos ramas con «También en …».
+      { id: "n5", category: ["met", "man"], question: "¿Qué de las personas influyó?", answer: "El operador nuevo no conocía la alarma manual." },
+    ],
+  };
+}
+/** Los 5 porqués de un hallazgo: una sola cadena, sin categorías (en local, sin `endpoint`). */
+function seedWhys(): CausesData {
+  return {
+    problem: { title: "La firma del cliente no se verificó antes del desembolso", detail: "Hallazgo de auditoría interna · 3 de diciembre" },
+    categories: [],
+    nodes: [
+      { id: "w1", question: "¿Por qué la firma del cliente no se verificó antes del desembolso?", answer: "El analista no tenía la firma registrada para comparar.", evidence: 1 },
+      { id: "w2", parent: "w1", question: "¿Por qué el analista no tenía la firma registrada para comparar?", answer: "La firma no se digitaliza al abrir la cuenta." },
     ],
   };
 }
@@ -65,7 +77,9 @@ function applyServer(op: CausesOp): CausesData {
 }
 
 /** Las reglas de la IA de mentira: preguntar por la siguiente causa, avisar de una hipótesis sin evidencia. */
-function coachReply(intent: string, f: CoachFocus | null): unknown {
+function coachReply(intent: string, f: CoachFocus | null, method = "categories"): unknown {
+  if (method === "whys" && (intent === "review" || !f))
+    return { suggestions: [{ id: "r1", kind: "tip", text: "Cinco porqués: sigue preguntando hasta llegar a algo que la organización controla, no a una persona." }], note: "Revisión de la cadena." };
   if (intent === "review" || !f) {
     const open = map.nodes.filter((n) => !(n.evidence ?? 0)).length;
     return {
@@ -133,7 +147,7 @@ addDemoRoute("/demo/causes", async (req, out) => {
     evidence = [...evidence, item];
     return reply({ items: evidence });
   }
-  if (path === "/coach") return reply(coachReply(String(body.intent), body.focus ?? null));
+  if (path === "/coach") return reply(coachReply(String(body.intent), body.focus ?? null, String(body.method ?? "categories")));
   reply({ error: "No existe" }, 404);
 });
 
@@ -146,6 +160,9 @@ export function mountCausesDemo(root: HTMLElement): void {
   const resetBtn = root.querySelector<HTMLButtonElement>("#rca-reset")!;
   causes.causes = map;
   ev.items = evidence;
+  // El segundo mapa de la página (5 porqués) con su propio coach: no se cruzan.
+  const whys = root.querySelector<NxCauses>("#rca-whys");
+  if (whys) whys.causes = seedWhys();
 
   const add = (text: string) => {
     const li = document.createElement("li");
@@ -182,6 +199,7 @@ export function mountCausesDemo(root: HTMLElement): void {
     failNext = false;
     causes.causes = map;
     ev.items = evidence;
+    if (whys) whys.causes = seedWhys();
     coach.clear();
     sync();
   });

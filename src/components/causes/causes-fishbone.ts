@@ -6,7 +6,7 @@
  * nivel: los de arriba de la etiqueta hacia la espina, los de abajo de la espina hacia la etiqueta.
  * Pura: no toca el DOM.
  */
-import { causeChildren, indexCauses, type CauseBox, type CauseDraftSpot, type CauseIndex, type CausesLayout, type CauseWire } from "./logic";
+import { causeChildren, indexCauses, spotKey, type CauseBox, type CauseDraftSpot, type CauseIndex, type CausesLayout, type CauseWire } from "./logic";
 import type { CausesData } from "./types";
 
 export const FISHBONE = { pad: 8, w: 208, h: 100, catW: 184, catH: 76, gap: 12, indent: 22, slant: 48, spineGap: 28, headW: 200, headH: 132, colGap: 28 } as const;
@@ -28,9 +28,10 @@ export function fishboneLayout(data: CausesData, draft?: CauseDraftSpot | null, 
       for (const n of causeChildren(idx, parent, c.id)) {
         if (guard.has(n.id)) continue;
         guard.add(n.id);
-        out.push({ key: `n:${n.id}`, depth, parent: parent ? `n:${parent}` : undefined });
+        const key = spotKey(idx, n.id, c.id);
+        out.push({ key, depth, parent: parent ? spotKey(idx, parent, c.id) : undefined });
         walk(n.id, depth + 1);
-        if (draft && draft.parent === n.id) out.push({ key: "d", depth: depth + 1, parent: `n:${n.id}` });
+        if (draft && draft.parent === n.id && draft.category === c.id) out.push({ key: "d", depth: depth + 1, parent: key });
       }
       if (parent === null && draft && draft.parent === null && draft.category === c.id) out.push({ key: "d", depth: 1 });
     };

@@ -9,6 +9,10 @@ import { localProps, setterOf } from "./core/define";
 export interface BduiNode {
   component: string;
   props?: Record<string, unknown>;
+  /** Hijos con nombre: cada clave, un `<div data-value="clave">` con sus bloques adentro. En `Tabs`
+   *  (con `tabs` en las props), uno por pestaña. Cada uno se pinta la primera vez que se ve (sin
+   *  `hidden`): una pestaña que nadie abre no crea su grilla ni pide sus datos. */
+  slots?: Record<string, BduiNode | BduiNode[]>;
 }
 
 interface Entry {
@@ -143,9 +147,47 @@ export function propsOf(name: string): string[] {
   return [...out];
 }
 
+/** Los `slots` de un nodo: un `<div data-value>` por clave, vacío hasta que se ve. Devuelve con qué
+ *  empezar a mirar, que se llama ya con el elemento en su lugar: así corre después del primer pintado
+ *  del contenedor (que oculta los paneles que no se ven). */
+function slotsOf(el: HTMLElement, slots: Record<string, BduiNode | BduiNode[]>, tag: string): (() => void) | null {
+  const pending = new Map<HTMLElement, BduiNode | BduiNode[]>();
+  for (const [key, nodes] of Object.entries(slots)) {
+    const div = document.createElement("div");
+    div.dataset.value = key;
+    el.append(div);
+    pending.set(div, nodes);
+  }
+  if (!pending.size) return null;
+  const paint = (div: HTMLElement) => {
+    const nodes = pending.get(div);
+    if (!nodes) return;
+    pending.delete(div);
+    if (!pending.size) mo?.disconnect();
+    render(nodes, div);
+  };
+  const mo =
+    typeof MutationObserver === "undefined"
+      ? null
+      : new MutationObserver((records) => {
+          for (const r of records) if (!(r.target as HTMLElement).hidden) paint(r.target as HTMLElement);
+        });
+  for (const div of pending.keys()) mo?.observe(div, { attributes: true, attributeFilter: ["hidden"] });
+  // Los que se ven, ya. Sin quien oculte (fuera de la página, o sin MutationObserver), todos.
+  const check = () =>
+    queueMicrotask(() => {
+      for (const div of [...pending.keys()]) if (!div.hidden || !el.isConnected || !mo) paint(div);
+    });
+  return () => {
+    if (customElements.get(tag)) check();
+    else void customElements.whenDefined(tag).then(check);
+  };
+}
+
 /** Pinta los nodos dentro de `target`, reemplazando lo que tuviera. Devuelve los elementos creados. */
 export function render(node: BduiNode | BduiNode[], target: Element): Element[] {
   const out: Element[] = [];
+  const starts: (() => void)[] = [];
   for (const n of Array.isArray(node) ? node : [node]) {
     const entry = n && registry.get(n.component);
     if (!entry) {
@@ -171,8 +213,11 @@ export function render(node: BduiNode | BduiNode[], target: Element): Element[] 
         assign();
       });
     }
+    const start = n.slots && typeof n.slots === "object" ? slotsOf(el, n.slots, entry.tag) : null;
+    if (start) starts.push(start);
     out.push(el);
   }
   target.replaceChildren(...out);
+  for (const start of starts) start();
   return out;
 }

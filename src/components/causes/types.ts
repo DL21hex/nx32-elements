@@ -6,6 +6,13 @@
 /** `tree` (árbol horizontal, por defecto) o `fishbone` (espina de pescado). */
 export type CausesView = "tree" | "fishbone";
 
+/**
+ * El método de análisis. `categories` (por defecto): los porqués agrupados por categorías (6M,
+ * espina de pescado), en árbol o espina. `whys`: los 5 porqués, una sola cadena del problema a la
+ * causa raíz, sin categorías ni cambio de vista.
+ */
+export type CausesMethod = "categories" | "whys";
+
 /** Lo que se está analizando: va a la izquierda del árbol o en la cabeza de la espina. */
 export interface CauseProblem {
   title: string;
@@ -18,7 +25,8 @@ export interface CauseCategory {
   label: string;
   /** La pregunta base de la categoría: la del primer porqué de una rama. */
   prompt?: string;
-  /** Se descartó, con su motivo («No aplica: el turno estaba completo»). */
+  /** Se descartó, con su motivo («El turno estaba completo»). Sin motivo (`""`, con
+   *  `optional-reason`) dice «No aplica». */
   dismissed?: { reason: string; by?: string };
 }
 
@@ -27,7 +35,12 @@ export interface CauseNode {
   id: string;
   /** `null` o ausente: el primer porqué de su categoría. */
   parent?: string | null;
-  category: string;
+  /**
+   * El `id` de su categoría, o varios (`["met", "man"]`): el mismo porqué en cada una, con lo que
+   * cuelga de él. Bajo su padre donde el padre también está; donde no, como primer porqué. Sin
+   * categorías (`method="whys"`) no va.
+   */
+  category?: string | string[];
   question: string;
   answer: string;
   /** Marcada como causa raíz (la última respuesta de su rama). */
@@ -46,11 +59,15 @@ export interface CausesData {
 
 /** Lo que va al servidor (`POST {endpoint}`), una operación por petición. */
 export type CausesOp =
-  | { op: "add"; parent?: string | null; category: string; question?: string; answer: string }
-  | { op: "update"; id: string; question?: string; answer?: string }
+  /** `category`: una o varias; sin categorías (`whys`) no va. */
+  | { op: "add"; parent?: string | null; category?: string | string[]; question?: string; answer: string }
+  /** `category` solo si cambió: las categorías nuevas del nodo (lo que cuelga lo sigue). */
+  | { op: "update"; id: string; question?: string; answer?: string; category?: string | string[] }
   | { op: "root"; id: string; root: boolean }
-  | { op: "move"; id: string; parent: string | null; category: string }
+  /** `category`: las categorías del nodo después de moverlo (lo que cuelga lo sigue). */
+  | { op: "move"; id: string; parent: string | null; category: string | string[] }
   | { op: "remove"; id: string }
+  /** `reason` puede ir vacío con `optional-reason`. */
   | { op: "dismiss"; category: string; reason: string }
   | { op: "undismiss"; category: string };
 
@@ -120,8 +137,20 @@ export interface CausesLabels {
   addWhy: string;
   dismiss: string;
   dismissReason: string;
+  /** El campo del motivo con `optional-reason`. */
+  dismissReasonOptional: string;
   /** «Descartada: {reason}». */
   dismissed: string;
+  /** Descartada sin motivo. */
+  notApplicable: string;
+  /** Un porqué que está en varias categorías: «También en {categories}». */
+  alsoIn: string;
+  /** El grupo de casillas del editor: en qué categorías va el porqué. */
+  appliesTo: string;
+  /** Lo que se agrega a la confirmación de «Quitar» de un porqué de varias categorías. */
+  removeAlso: string;
+  /** El primer porqué de la cadena (`whys`). */
+  firstWhy: string;
   reconsider: string;
   /** La confirmación de «Quitar». */
   removeTitle: string;

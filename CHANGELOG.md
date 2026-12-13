@@ -1,5 +1,42 @@
 # Registro de cambios
 
+## 0.34.0 — 2026-12-13
+
+- **`<nx-causes method="whys">`: los cinco porqués como método propio.** Una sola cadena del
+  problema hacia abajo, sin categorías: el problema arriba con «Primer porqué» (la pregunta sale del
+  título del problema), cada porqué numerado y «Siguiente porqué» solo en el último, con la pregunta
+  propuesta, causa raíz (con el camino resaltado), evidencia y `max-depth`. Sin conmutador de vista
+  ni arrastre; ↑/↓ recorren la cadena. Los nodos no llevan `category` (`add` sale sin ella) y
+  `cleanCauses(causes, "whys")` la quita. `draftChild(id)` con un `id` que no es de un nodo abre el
+  primer porqué, así `<nx-coach>` también propone la primera pregunta; el coach manda `method` en su
+  cuerpo para que el servidor sepa qué preguntar.
+- **Un porqué en varias categorías.** `category` admite una lista (`["mano", "met"]`) en los datos y
+  en `add`, `update` y `move`. Sigue siendo un solo porqué (pregunta, respuesta, evidencia y lo que
+  cuelga de él) pintado en la rama de cada categoría con «También en …»: editarlo en una lo cambia en
+  todas y la causa raíz se marca una vez. Al escribir un porqué, «Va en» ofrece las casillas de las
+  categorías abiertas. Lo que cuelga de él sigue sus categorías; arrastrar una de sus tarjetas solo
+  cambia esa (`causeMovedCats`). Nuevas: `causeCats`, `causeCatValue`, `causeParent`,
+  `causeSpotKey`, `causeSpotOf`; `causeChildren`, `causeDepth` y `causePath` reciben la categoría.
+  `add` sin `category` hereda la del padre. El foco del coach trae `categories`.
+- **`<nx-causes fixed-view>`**: sin el conmutador de vista (con `view="fishbone"`, siempre la espina).
+  **`optional-reason`**: descartar una categoría no exige motivo; sin él dice «No aplica» y `dismiss`
+  sale con `reason: ""` (un descarte sin motivo que llega del servidor también dice «No aplica»).
+- **Varios mapas en una página** no se cruzan: cada `<nx-evidence for>` y `<nx-coach for>` sigue el
+  suyo (con pruebas).
+- **`<nx-tabs>` como bloque de página.** Una pestaña **completada** (`done`, `data-done`) lleva su
+  chulito en la tira; una **bloqueada** (`locked`, `data-locked="motivo"`) se ve atenuada con un
+  candado y, elegida, muestra el motivo en lugar del panel («Disponible cuando el plan esté
+  ejecutado»); sin `value` se abre la primera no bloqueada. Un **título** arriba (`heading`,
+  `heading-level`, `badge`, `badge-tone`, `subheading`) que con `collapsible` pliega y despliega todo
+  (`collapsed`, `nx-tabs-toggle` `{collapsed}`): así se apilan varios ciclos en una página, el actual
+  abierto y los anteriores plegados. `show-status` escribe el estado debajo de la etiqueta en la
+  tira horizontal. Plegadas, ningún panel se ve.
+- **BDUI `slots`**: `{component: "Tabs", props: {tabs}, slots: {causa: [...], plan: [...]}}` crea un
+  panel `<div data-value>` por clave y pinta sus bloques la primera vez que se ve. Una pestaña
+  bloqueada o un ciclo plegado que nadie abre no crea su grilla ni pide sus datos.
+- Peso: `causes.js` 13,1 → 15,4 KB, `tabs.js` 6,5 → 7,95 KB, `tabs.css` +0,6 KB (trae el de
+  `<nx-badge>`), `bdui.js` +0,3 KB (min + gzip).
+
 ## 0.33.0 — 2026-12-01
 
 - **`<nx-grid search-min-chars>`: un mínimo de letras para buscar.** Con `search-min-chars="3"`

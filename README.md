@@ -54,7 +54,7 @@ página HTML plana, en SolidJS (con SSR) o pintados desde un JSON que manda el b
 | `<nx-recurrence>` + núcleo (ESM); el intérprete de frases y los controles se cargan aparte | ≈ 9,4 KB |
 | `<nx-jobs>` + núcleo (ESM); el panel se carga aparte | ≈ 9,2 KB |
 | `<nx-tasks>` + lector de fechas + núcleo (ESM); la lista del `@` y el dictado se cargan aparte | ≈ 14,0 KB |
-| `<nx-causes>` + núcleo (ESM); la espina de pescado y la confirmación se cargan aparte | ≈ 13,1 KB |
+| `<nx-causes>` + núcleo (ESM); la espina de pescado y la confirmación se cargan aparte | ≈ 15,4 KB |
 | `<nx-evidence>` + núcleo (ESM); la búsqueda de registros, `<nx-handoff>` y la confirmación se cargan aparte | ≈ 8 KB |
 | `<nx-coach>` + núcleo (ESM) | ≈ 5,3 KB |
 | `<nx-field>` + núcleo (ESM) | ≈ 3,9 KB |
@@ -260,6 +260,11 @@ que se defina. Una prop que solo se puede asignar por código (una función, un 
 declara en la clase con `static localProps = ["…"]`: BDUI la rechaza con un aviso y `propsOf` no la
 lista. Los componentes de la librería no tienen ninguna: lo que necesita control de la app va por un
 evento.
+
+`slots` arma un contenedor con sus bloques adentro: cada clave es un `<div data-value="clave">` con
+sus nodos, y se pinta la primera vez que se ve (sin `hidden`). En `Tabs` (con `tabs` en las props),
+un slot por pestaña: lo de una pestaña que nadie abre no se crea ni pide datos. Fuera de la página
+(sin quien oculte), se pinta todo. Ver «Una página por fases».
 
 **Orígenes permitidos.** Todo `endpoint`, `source`, `action` o canal que llega en un payload se usa
 solo si es del mismo origen que la página. Así un payload no puede mandar filas, textos pegados ni
@@ -2758,12 +2763,66 @@ guardar.onclick = async () => {
 |---|---|
 | `<nx-dialog>` (ficha) | `avatar`, `badge`, `badge-tone`, `badges` (`[{label, tone?}]`: otras señales después del estado, «Extemporánea»), `nav` (`"prev next"`, `"next"`, `"prev"`, `""`), `actions` (`[{id, label, danger?, disabled?, icon?}]`) · `requestNav(dir)` → si pasó · `nx-dialog-nav` `{dir}` (cancelable; con cambios sin guardar, después de «Descartar»), `nx-dialog-action` `{id}` · pone `--nx-sticky-top` (alto de su cabecera) |
 | `<nx-fields>` | `items` (`[{key?, label, value, wide?, format?, currency?, href?, copy?, mono?, readonly?, input?}]`; `format`: `text`, `number`, `money`, `date`; `input`: `{type?, options?, required?, placeholder?, hint?, rows?}`; `verified`, `masked`, `pending`: ver «La página de una persona»), `variant` (`grid` / `summary`), `columns` (1–4), `heading`, `action`, `note`, `note-icon` (`lock` / `info`), `editing`, `errors`, `locale`, `currency`, `labels` · `values`, `validate()`, `focusField(key)`, `reset()` · `nx-fields-action` `{action, key?}`, `nx-fields-pending` `{key, action, item}` |
-| `<nx-tabs>` | hijos con `data-tab`, `data-value`, `data-count`, `data-errors`, `data-disabled`, `data-status`, `data-tone`, `data-icon`, o `tabs` (`[{value, label, count?, errors?, disabled?, status?, tone?, icon?}]`) · `value`, `sticky`, `orientation` (`horizontal` / `vertical`), `label`, `labels` · `nx-tabs-change` `{value, previous}` (cancelable) · CSS `--nx-tabs-side` (232 px), `--nx-tabs-gap` (28 px) |
+| `<nx-tabs>` | hijos con `data-tab`, `data-value`, `data-count`, `data-errors`, `data-disabled`, `data-status`, `data-tone`, `data-icon`, `data-done`, `data-locked` (el motivo), o `tabs` (`[{value, label, count?, errors?, disabled?, status?, tone?, icon?, done?, locked?}]`) · `value`, `sticky`, `orientation` (`horizontal` / `vertical`), `label`, `labels` (`errors`, `done`, `locked`), `heading`, `heading-level` (2–6, 3), `subheading`, `badge`, `badge-tone`, `collapsible`, `collapsed`, `show-status` · `nx-tabs-change` `{value, previous}` (cancelable), `nx-tabs-toggle` `{collapsed}` · CSS `--nx-tabs-side` (232 px), `--nx-tabs-gap` (28 px) · ver «Una página por fases» |
 | `<nx-notice>` | `tone` (`info`, `success`, `warning`, `danger`), `text`, `action`, `action-href` · `nx-notice-action` `{action}` |
 | `<nx-badge>` | `tone` (`neutral`, `success`, `info`, `warning`, `danger`), `label` (si no va como contenido) |
 | `<nx-actions>` | `items` (`[{id, label, description?, icon?, danger?, disabled?, href?, newTab?, download?}]`), `busy` (el `id` que corre), `labels` (`group`) · `nx-actions-action` `{id, item}` (solo los botones) · BDUI `Actions` |
 | `<nx-dialog loading>` | la espera común en lugar del contenido, `aria-busy`, `labels.loading` |
 | Tokens nuevos | `--nx-warning`, `--nx-warning-ink` (texto e íconos), `--nx-warning-soft` |
+
+## Una página por fases: `<nx-tabs>` como bloque
+
+**Un proceso con fases en una sola página** (una no conformidad: Causa raíz · Plan de acción ·
+Eficacia; una observación: Plan de acción · Cierre), armado desde el backend. Cada pestaña lleva sus
+bloques (`<nx-fields>`, `<nx-grid>`, `<nx-notice>`, `<nx-causes>`, `<nx-evidence>`, `<nx-thread>`,
+`<nx-history>`…).
+
+- **Completada** (`done` / `data-done`): el chulito se ve en la tira, sin abrir la pestaña, y el
+  lector dice «Completado».
+- **Bloqueada** (`locked` / `data-locked`, con el motivo): se ve atenuada con un candado y el motivo
+  en el `title`; elegida, enseña el motivo («Disponible cuando el plan esté ejecutado») en lugar del
+  panel, que no se muestra. Sin una elegida abre la primera que no está bloqueada. No es
+  `disabled`: el teclado llega a ella y el lector dice por qué.
+- **El estado escrito en la tira** (`show-status`): la línea de `status` debajo de la etiqueta
+  («5 acciones · faltan 2»); sin él, solo el punto de color.
+- **Un título arriba** (`heading`, con `badge`, `badge-tone` y `subheading`): con `collapsible`, el
+  título pliega y despliega todo (`collapsed`, `nx-tabs-toggle`). Así se apilan **varios ciclos**:
+  el actual abierto y los anteriores plegados, cada uno con sus pestañas, su selección y sus datos;
+  nada se mezcla. Los anteriores se pintan de solo lectura (`readonly` en sus bloques).
+- **Rendimiento**: plegado, ningún panel se ve; desde BDUI, con `slots`, lo de cada pestaña se crea
+  la primera vez que se abre (una pestaña o un ciclo que nadie abre no pinta su grilla ni pide sus
+  datos).
+
+```js
+import { render } from "nx32-elements/bdui";
+const fases = (ciclo, actual) => ({
+  component: "Tabs",
+  props: {
+    heading: `Ciclo ${ciclo}`, badge: actual ? "En curso" : "Cerrado", badgeTone: actual ? "info" : "neutral",
+    collapsible: true, collapsed: !actual, label: `Fases del ciclo ${ciclo}`,
+    tabs: [
+      { value: "causa", label: "Causa raíz", done: true },
+      { value: "plan", label: "Plan de acción", status: "5 acciones · faltan 2", tone: "warning" },
+      { value: "eficacia", label: "Eficacia", locked: "Disponible cuando el plan esté ejecutado" },
+    ],
+  },
+  slots: {
+    causa: [{ component: "Causes", props: { endpoint: `/api/nc/7/ciclos/${ciclo}/causas`, readonly: !actual } }],
+    plan: [{ component: "Grid", props: { source: `/api/nc/7/ciclos/${ciclo}/acciones` } }],
+    eficacia: [{ component: "Fields", props: { items: [] } }],
+  },
+});
+render([fases(2, true), fases(1, false)], pagina);
+```
+
+```html
+<nx-tabs heading="Ciclo 2" badge="En curso" badge-tone="info" collapsible show-status>
+  <section data-tab="Causa raíz" data-done>…</section>
+  <section data-tab="Plan de acción" data-status="5 acciones · faltan 2" data-tone="warning">…</section>
+  <section data-tab="Eficacia" data-locked="Disponible cuando el plan esté ejecutado">…</section>
+</nx-tabs>
+<nx-tabs heading="Ciclo 1" badge="Cerrado" subheading="Cerrado el 12 de marzo" collapsible collapsed>…</nx-tabs>
+```
 
 ## Una fecha: `<nx-date>`
 
@@ -3613,6 +3672,21 @@ eventos: ninguno conoce los tipos de los otros, y cada uno sirve solo.
 - **El servidor manda**: cada cambio es un `POST {endpoint}` `{op, …}` que se ve al instante, sale en
   orden y responde el mapa entero `{causes}`. Con `{error}` el mapa vuelve a como estaba y el motivo
   queda junto al nodo (un porqué nuevo que no se guardó vuelve a su borrador con lo escrito).
+- **Dos métodos** (`method`): `categories` (por omisión, el mapa por categorías de arriba) y `whys`,
+  los cinco porqués: una sola cadena del problema hacia abajo («Primer porqué», «Siguiente porqué»
+  con la pregunta propuesta, causa raíz, evidencia y `max-depth`), sin categorías ni conmutador de
+  vista; los nodos no llevan `category`. Cada método es su propio mapa: el mismo `causes` se
+  limpia según el método.
+- **Un porqué en varias categorías**: `category` admite una lista (`["mano", "met"]`). Sigue siendo
+  un solo porqué (su pregunta, su respuesta, su evidencia y lo que cuelga de él), pintado en la rama
+  de cada categoría con «También en …»; editarlo en una lo cambia en todas, y la causa raíz se marca
+  una vez. Al escribirlo, «Va en» ofrece las casillas de las categorías abiertas. Lo que cuelga de
+  él sigue sus categorías; arrastrar una de sus tarjetas solo cambia esa categoría.
+- **`fixed-view`** deja el mapa en la vista de `view` (sin el conmutador: siempre la espina, por
+  ejemplo). **`optional-reason`**: descartar una categoría no exige motivo; sin él dice «No aplica»
+  y `dismiss` llega con `reason: ""`.
+- **Varios mapas en una página** no se cruzan: cada `<nx-evidence for>` y `<nx-coach for>` sigue el
+  suyo por `id`.
 
 ```html
 <nx-causes id="mapa" endpoint="/api/analisis/7/causas" view="tree"></nx-causes>
@@ -3627,11 +3701,11 @@ eventos: ninguno conoce los tipos de los otros, y cada uno sirve solo.
 
 | | |
 |---|---|
-| Propiedades / atributos | `causes` (`{problem: {title, detail?}, categories: [{id, label, prompt?, dismissed?: {reason, by?}}], nodes: [{id, parent?, category, question, answer, root?, evidence?, author?}]}`; el getter devuelve lo que se ve), `endpoint`, `view` (`tree` · `fishbone`), `readonly`, `disabled`, `max-depth` (9), `locale`, `labels` (`CAUSES_LABELS`; `nextQuestion` = «¿Por qué {answer}?») · getter `selected` |
+| Propiedades / atributos | `causes` (`{problem: {title, detail?}, categories: [{id, label, prompt?, dismissed?: {reason, by?}}], nodes: [{id, parent?, category, question, answer, root?, evidence?, author?}]}`; `category` es un `id` o una lista; con `method="whys"`, sin `categories` ni `category`; el getter devuelve lo que se ve), `endpoint`, `method` (`categories` · `whys`), `view` (`tree` · `fishbone`), `fixed-view`, `optional-reason`, `readonly`, `disabled`, `max-depth` (9), `locale`, `labels` (`CAUSES_LABELS`; `nextQuestion` = «¿Por qué {answer}?») · getter `selected` |
 | Métodos | `draftChild(id, pregunta?)` → `boolean` (el `id` de un nodo o de una categoría), `select(id \| null)`, `setEvidenceCount(id, n)` |
 | Eventos | `nx-causes-select` `{node \| null, category?}`, `nx-causes-op` `{op}` (cancelable, antes de aplicar y enviar), `nx-causes-change` `{causes}`, `nx-causes-evidence` `{node}`, `nx-causes-error` `{op, message}`, `nx-causes-view` `{view}` |
-| Protocolo | `POST {endpoint}` `{op: "add", parent?, category, question?, answer}` · `{op: "update", id, question?, answer?}` · `{op: "root", id, root}` · `{op: "move", id, parent, category}` · `{op: "remove", id}` · `{op: "dismiss", category, reason}` · `{op: "undismiss", category}` → `{causes}`; un 4xx/5xx o `{error}` revierte |
-| Funciones | `cleanCauses()`, `indexCauses()`, `causeChildren()`, `causeDepth()`, `causeDescendants()`, `causePath()`, `causeCounts()`, `causeNextQuestion()`, `canMoveCause()`, `applyCauseOp()`, `findAddedNode()`, `causeRootChain()`, `causesTreeLayout()`, `isCauseLeaf()`, `CAUSES_LABELS`, `CAUSES_MAX_DEPTH` |
+| Protocolo | `POST {endpoint}` `{op: "add", parent?, category?, question?, answer}` · `{op: "update", id, question?, answer?, category?}` · `{op: "root", id, root}` · `{op: "move", id, parent, category}` · `{op: "remove", id}` · `{op: "dismiss", category, reason}` (`reason` puede ser `""` con `optional-reason`) · `{op: "undismiss", category}` → `{causes}`; `category` es un `id` o una lista (en `add`, sin ella hereda la del padre; en `whys` no va); un 4xx/5xx o `{error}` revierte |
+| Funciones | `cleanCauses(causes, method?)`, `indexCauses()`, `causeChildren(idx, padre, categoría?)`, `causeParent()`, `causeDepth()`, `causeDescendants()`, `causePath()`, `causeCats()`, `causeCatValue()`, `causeMovedCats()`, `causeSpotKey()`, `causeSpotOf()`, `causeCounts()`, `causeNextQuestion()`, `canMoveCause()`, `applyCauseOp()`, `findAddedNode()`, `causeRootChain()`, `causesTreeLayout()`, `isCauseLeaf()`, `CAUSES_LABELS`, `CAUSES_MAX_DEPTH` |
 
 ### `<nx-evidence>`
 
@@ -3674,7 +3748,7 @@ eventos: ninguno conoce los tipos de los otros, y cada uno sirve solo.
 | Propiedades / atributos | `endpoint`, `for`, `auto` (por defecto sí; `auto="false"` no pide al enfocar), `readonly` (sin «Usar esta pregunta»), `locale`, `labels` (`COACH_LABELS`) |
 | Métodos | `ask(focus?, intent?)`, `clear()` |
 | Eventos | `nx-coach-request` `{intent, focus}` (cancelable), `nx-coach-use` `{suggestion, target}` (cancelable), `nx-coach-error` `{intent, message}` |
-| Protocolo | `POST {endpoint}` `{intent: "next" \| "review", focus: {id, question, answer, category, depth, root, evidence} \| null}` → `{suggestions: [{id, kind: "question" \| "warning" \| "tip", text, target?, use?: {value}}], note?}` o `{error}` |
+| Protocolo | `POST {endpoint}` `{intent: "next" \| "review", method: "categories" \| "whys", focus: {id, question, answer, category, categories, depth, root, evidence} \| null}` (`category`, la primera de `categories`; `""` en `whys`) → `{suggestions: [{id, kind: "question" \| "warning" \| "tip", text, target?, use?: {value}}], note?}` o `{error}` |
 | Funciones | `coachKey()`, `coachFocus()`, `cleanCoachResponse()`, `COACH_LABELS`, `COACH_DELAY` |
 
 ## Desarrollo

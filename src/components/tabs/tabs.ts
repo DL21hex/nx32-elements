@@ -16,18 +16,28 @@
  * (tabs.css) donde existe, y si no, lo corrige el componente (dentro de un `<nx-dialog>`, lo hace él).
  * El lector de pantalla también la lee primero: `aria-owns` ordena el árbol de accesibilidad sin
  * mover nodos.
+ *
+ * Como bloque de una página (el avance de un proceso por fases): una pestaña `done` lleva un chulito
+ * a la vista; una `locked` («Disponible cuando el plan esté ejecutado») se puede elegir, pero en vez
+ * de su panel enseña el motivo. Con `heading` lleva un título arriba (con `badge` y `subheading`);
+ * con `collapsible`, el título pliega y despliega todo (`collapsed`): así se apilan los ciclos de un
+ * proceso, el actual abierto y los anteriores plegados. Plegadas, ningún panel se ve (todos `hidden`).
  */
-import { Base, boolAttr, upgrade } from "../../core/define";
-import { h } from "../../core/dom";
-import { hasIcon, icon } from "../../core/icons";
+import { Base, attrProps, boolAttr, upgrade } from "../../core/define";
+import { emit, h } from "../../core/dom";
+import { glyph, hasIcon, icon } from "../../core/icons";
 import { mergeLabels } from "../../core/labels";
 import { nxFormat, resolveLocale, unwatchLang, watchLang } from "../../core/locale";
 import { focusFrom, hasStops, readingFlow, stepTab, tabOrder, tabThrough } from "../../core/order";
-import type { TabItem, TabsChangeDetail, TabsLabels, TabsOrientation, TabTone } from "./types";
+import type { TabItem, TabsChangeDetail, TabsLabels, TabsOrientation, TabsToggleDetail, TabTone } from "./types";
 
-export const TABS_LABELS: TabsLabels = { errors: "{n} por corregir" };
+export const TABS_LABELS: TabsLabels = { errors: "{n} por corregir", done: "Completado", locked: "Bloqueada" };
 
-const WATCH = ["data-tab", "data-value", "data-count", "data-errors", "data-disabled", "data-status", "data-tone", "data-icon"];
+const WATCH = ["data-tab", "data-value", "data-count", "data-errors", "data-disabled", "data-status", "data-tone", "data-icon", "data-done", "data-locked"];
+const G = {
+  done: '<path d="M20 6 9 17l-5-5"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+};
 const TONES = new Set<TabTone>(["neutral", "info", "success", "warning", "danger"]);
 /** Por debajo de este ancho, el índice vertical vuelve a ser la tira de arriba. */
 const NARROW = 640;
@@ -50,18 +60,34 @@ function wire(): void {
   );
 }
 
+/** El motivo de una pestaña bloqueada (`""` si no tiene), o `null` si no lo está. */
+const lockOf = (t: TabItem): string | null => (t.locked === true ? "" : typeof t.locked === "string" && t.locked.trim() ? t.locked.trim() : null);
+
 const num = (v: unknown) => {
   const n = Number(v);
   return v !== null && v !== undefined && v !== "" && Number.isFinite(n) ? n : undefined;
 };
 
 export class NxTabs extends Base {
-  static observedAttributes = ["value", "tabs", "sticky", "label", "labels", "orientation"];
+  static observedAttributes = ["value", "tabs", "sticky", "label", "labels", "orientation", "heading", "heading-level", "subheading", "badge", "badge-tone", "collapsible", "collapsed", "show-status"];
+  static {
+    attrProps(this, ["heading", "subheading", "badge", "badgeTone"]);
+  }
+  /** Un título arriba de la lista («Ciclo 2»). Con `collapsible`, pliega y despliega. */
+  declare heading: string | null;
+  /** Lo que va al lado del título, en gris («Cerrado el 12 de nov. · Solo consulta»). */
+  declare subheading: string | null;
+  /** Una píldora junto al título («No eficaz»), con `badge-tone`. */
+  declare badge: string | null;
+  declare badgeTone: TabTone | null;
 
   #uid = `nx-tabs${++uid}`;
   #tabs: TabItem[] | null = null;
   #labels: TabsLabels = TABS_LABELS;
   #list?: HTMLDivElement;
+  /** El título (con `heading`) y el panel del motivo de una pestaña bloqueada: van al final, como la lista. */
+  #head?: HTMLDivElement;
+  #lock?: HTMLDivElement;
   /** Los hijos que entran o salen, y los `data-*` de cada hijo (no lo de adentro de los paneles). */
   #mo?: MutationObserver;
   #queued = false;
@@ -122,6 +148,45 @@ export class NxTabs extends Base {
   set labels(v: Partial<TabsLabels> | null | undefined) {
     this.#labels = mergeLabels(TABS_LABELS, v);
     this.#queue();
+  }
+
+  /** El nivel del título (2–6; 3 por defecto). */
+  get headingLevel(): number {
+    const n = Math.floor(Number(this.getAttribute("heading-level")));
+    return n >= 2 && n <= 6 ? n : 3;
+  }
+  set headingLevel(v: number | string | null | undefined) {
+    if (v == null || v === "") this.removeAttribute("heading-level");
+    else this.setAttribute("heading-level", String(v));
+  }
+
+  /** El título pliega y despliega las pestañas (necesita `heading`). */
+  get collapsible(): boolean {
+    return boolAttr(this, "collapsible");
+  }
+  set collapsible(v: boolean | null | undefined) {
+    this.toggleAttribute("collapsible", !!v);
+  }
+
+  /** Plegadas: solo el título (con `collapsible` y `heading`). Ningún panel se ve. */
+  get collapsed(): boolean {
+    return boolAttr(this, "collapsed");
+  }
+  set collapsed(v: boolean | null | undefined) {
+    this.toggleAttribute("collapsed", !!v);
+  }
+
+  /** La línea de estado (`status`) de cada pestaña también en la tira horizontal, debajo de la etiqueta. */
+  get showStatus(): boolean {
+    return boolAttr(this, "show-status");
+  }
+  set showStatus(v: boolean | null | undefined) {
+    this.toggleAttribute("show-status", !!v);
+  }
+
+  /** Plegadas de verdad: hace falta el título para volver a abrirlas. */
+  get #folded(): boolean {
+    return this.collapsed && this.collapsible && !!this.heading;
   }
 
   // ---------------------------------------------------------------- ciclo de vida
@@ -191,11 +256,27 @@ export class NxTabs extends Base {
     this.#list.addEventListener("keydown", (e) => this.#key(e));
     this.addEventListener("keydown", (e) => this.#tab(e));
     this.addEventListener("focusin", (e) => this.#enter(e));
+    this.addEventListener("click", (e) => {
+      const b = (e.target as Element).closest?.(".nx-tabs__toggle");
+      if (b && this.#head?.contains(b)) this.#toggle();
+    });
     if (typeof MutationObserver !== "undefined")
       this.#mo = new MutationObserver((records) => {
-        // Agregar la lista misma no cambia nada.
-        if (records.some((r) => r.type === "attributes" || ![...r.addedNodes, ...r.removedNodes].every((n) => n === this.#list))) this.#queue();
+        // Agregar lo propio (la lista, el título, el motivo) no cambia nada.
+        if (records.some((r) => r.type === "attributes" || ![...r.addedNodes, ...r.removedNodes].every((n) => this.#own(n)))) this.#queue();
       });
+  }
+
+  /** Lo que agrega el componente (no es del autor). */
+  #own(n: Node): boolean {
+    return n === this.#list || n === this.#head || n === this.#lock;
+  }
+
+  /** El título plegable: pliega o despliega y avisa con `nx-tabs-toggle`. */
+  #toggle(): void {
+    const collapsed = !this.collapsed;
+    this.collapsed = collapsed;
+    emit(this, "nx-tabs-toggle", { collapsed } satisfies TabsToggleDetail);
   }
 
   /** Observa los hijos directos: cuáles hay y sus `data-*`. Sin `subtree`, lo que pasa dentro de un
@@ -205,7 +286,7 @@ export class NxTabs extends Base {
     if (!mo || !this.isConnected) return;
     mo.disconnect();
     mo.observe(this, { childList: true });
-    for (const el of this.children) if (el !== this.#list) mo.observe(el, { attributes: true, attributeFilter: WATCH });
+    for (const el of this.children) if (!this.#own(el)) mo.observe(el, { attributes: true, attributeFilter: WATCH });
   }
 
   #queue(): void {
@@ -219,7 +300,7 @@ export class NxTabs extends Base {
 
   /** Los paneles: hijos directos con `data-tab` (o, con `tabs`, con `data-value`). */
   #panels(): HTMLElement[] {
-    return [...this.children].filter((el): el is HTMLElement => el !== this.#list && (el.hasAttribute("data-tab") || (!!this.#tabs && el.hasAttribute("data-value"))));
+    return [...this.children].filter((el): el is HTMLElement => !this.#own(el) && (el.hasAttribute("data-tab") || (!!this.#tabs && el.hasAttribute("data-value"))));
   }
 
   #items(panels: HTMLElement[]): TabItem[] {
@@ -233,6 +314,8 @@ export class NxTabs extends Base {
       status: p.dataset.status,
       tone: p.dataset.tone as TabTone | undefined,
       icon: p.dataset.icon,
+      done: p.hasAttribute("data-done") && p.dataset.done !== "false",
+      locked: p.hasAttribute("data-locked") && p.dataset.locked !== "false" ? p.dataset.locked || true : undefined,
     }));
   }
 
@@ -246,9 +329,13 @@ export class NxTabs extends Base {
     const items = this.#items(panels);
     const enabled = items.filter((t) => !t.disabled);
     const want = this.#current ?? this.getAttribute("value");
-    const active = items.find((t) => t.value === want && !t.disabled)?.value ?? enabled[0]?.value ?? null;
+    // Sin una elegida, la primera que se puede abrir (una bloqueada solo si no hay otra).
+    const active = items.find((t) => t.value === want && !t.disabled)?.value ?? (enabled.find((t) => lockOf(t) === null) ?? enabled[0])?.value ?? null;
     this.#current = active;
     const L = this.#labels;
+    const folded = this.#folded;
+    this.toggleAttribute("data-folded", folded);
+    this.#paintHead(folded);
 
     const label = this.label;
     if (label) this.#list.setAttribute("aria-label", label);
@@ -264,6 +351,8 @@ export class NxTabs extends Base {
       const on = t.value === active;
       const id = `${this.#uid}-t${i}`;
       const panel = this.#panelFor(panels, t.value);
+      const why = lockOf(t);
+      const locked = why !== null;
       let b = buttons[i];
       if (!b) {
         b = h("button", { type: "button", role: "tab", class: "nx-tabs__tab", id });
@@ -272,9 +361,15 @@ export class NxTabs extends Base {
       b.dataset.v = t.value;
       b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
-      if (panel) b.setAttribute("aria-controls", this.#panelId(panel, i));
+      // Una bloqueada elegida enseña su motivo en lugar del panel.
+      if (locked && on) b.setAttribute("aria-controls", `${this.#uid}-lock`);
+      else if (panel) b.setAttribute("aria-controls", this.#panelId(panel, i));
       else b.removeAttribute("aria-controls");
       b.disabled = !!t.disabled;
+      b.toggleAttribute("data-locked", locked);
+      b.toggleAttribute("data-done", !!t.done && !locked);
+      if (locked && why) b.title = why;
+      else b.removeAttribute("title");
       // El contenido (ícono, etiqueta, contador o errores, estado): se rehace solo si cambió lo que
       // dice; el botón se queda (el foco no se pierde).
       const err = !!t.errors && t.errors > 0;
@@ -283,11 +378,16 @@ export class NxTabs extends Base {
       const status = typeof t.status === "string" ? t.status.trim() : "";
       const tone = t.tone && TONES.has(t.tone) ? t.tone : "neutral";
       const glyphName = typeof t.icon === "string" && hasIcon(t.icon) ? t.icon : "";
-      const key = JSON.stringify([glyphName, t.label, err, txt, err ? L.errors : "", status, tone]);
+      const done = !!t.done && !locked;
+      const key = JSON.stringify([glyphName, t.label, err, txt, err ? L.errors : "", status, tone, done && L.done, locked && L.locked]);
       if (b.dataset.sig !== key) {
         b.replaceChildren(
           ...(glyphName ? [h("span", { class: "nx-tabs__icon", "aria-hidden": "true" }, icon(glyphName))] : []),
+          ...(locked ? [glyph(G.lock, "nx-tabs__lock")] : []),
           h("span", { class: "nx-tabs__label" }, t.label),
+          // El chulito se ve sin abrir la pestaña; el lector dice «Completado» (o «Bloqueada»).
+          ...(done ? [glyph(G.done, "nx-tabs__done"), h("span", { class: "nx-sr-only" }, `, ${L.done}`)] : []),
+          ...(locked ? [h("span", { class: "nx-sr-only" }, `, ${L.locked}`)] : []),
           ...(err ? [h("span", { class: "nx-tabs__count is-error" }, h("span", { "aria-hidden": "true" }, txt), h("span", { class: "nx-sr-only" }, L.errors.replace("{n}", txt)))] : txt ? [h("span", { class: "nx-tabs__count" }, txt)] : []),
           ...(status ? [h("span", { class: "nx-tabs__status", "data-tone": tone }, h("span", { class: "nx-tabs__dot", "aria-hidden": "true" }), h("span", { class: "nx-tabs__status-t" }, status))] : []),
         );
@@ -297,20 +397,68 @@ export class NxTabs extends Base {
         panel.setAttribute("role", "tabpanel");
         panel.setAttribute("aria-labelledby", id);
         if (!panel.hasAttribute("tabindex")) panel.tabIndex = 0;
-        panel.hidden = !on;
+        // Plegadas, o bloqueada: ningún panel se ve (quien pinta el contenido al abrirse lo sabe por `hidden`).
+        panel.hidden = !on || locked || folded;
       }
     });
     // Paneles que ya no tienen pestaña (cambió `tabs`): ocultos.
     for (const p of panels) if (!items.some((t) => this.#panelFor([p], t.value))) p.hidden = true;
     if (this.#list.parentNode !== this) this.append(this.#list);
-    // El árbol de accesibilidad, en el orden en que se ve: la lista y después los paneles. Solo si
-    // todos tienen id (uno sin id quedaría antes de la lista).
-    const kids = [...this.children].filter((el) => el !== this.#list && el.localName !== "template");
-    const owns = this.#list.previousElementSibling && kids.every((el) => el.id) ? [this.#list.id, ...kids.map((el) => el.id)].join(" ") : null;
+    this.#paintLock(items, active, folded);
+    // El árbol de accesibilidad, en el orden en que se ve: el título, la lista, el motivo y después
+    // los paneles. Solo si todos tienen id (uno sin id quedaría antes de la lista).
+    const mine = [this.#head, this.#list, this.#lock].filter((el): el is HTMLDivElement => !!el && el.parentNode === this);
+    const kids = [...this.children].filter((el) => !this.#own(el) && el.localName !== "template");
+    const owns = this.#list.previousElementSibling && kids.every((el) => el.id) ? [...mine.map((el) => el.id), ...kids.map((el) => el.id)].join(" ") : null;
     if (owns === null) this.removeAttribute("aria-owns");
     else if (this.getAttribute("aria-owns") !== owns) this.setAttribute("aria-owns", owns);
     if (focused) this.#list.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
     this.#watch();
+  }
+
+  /** El título (con `heading`): con `collapsible`, un botón que pliega y despliega. Se rehace solo si cambió lo que dice. */
+  #paintHead(folded: boolean): void {
+    const text = this.heading?.trim();
+    if (!text) {
+      this.#head?.remove();
+      this.removeAttribute("data-head");
+      return;
+    }
+    this.setAttribute("data-head", "");
+    const can = this.collapsible;
+    const sub = this.subheading?.trim() ?? "";
+    const badge = this.badge?.trim() ?? "";
+    const tone = this.badgeTone && TONES.has(this.badgeTone) ? this.badgeTone : null;
+    const level = this.headingLevel;
+    this.#head ??= h("div", { class: "nx-tabs__head", id: `${this.#uid}-head` });
+    const sig = JSON.stringify([text, can, sub, badge, tone, level]);
+    if (this.#head.dataset.sig !== sig) {
+      const hn = document.createElement(`h${level}`);
+      hn.className = "nx-tabs__heading";
+      hn.append(can ? h("button", { type: "button", class: "nx-tabs__toggle", "aria-controls": this.#list!.id }, glyph("chevron", "nx-tabs__chev"), h("span", null, text)) : text);
+      const pill = badge ? document.createElement("nx-badge") : null;
+      if (pill) {
+        if (tone) pill.setAttribute("tone", tone);
+        pill.textContent = badge;
+      }
+      this.#head.replaceChildren(hn, ...(pill ? [pill] : []), ...(sub ? [h("span", { class: "nx-tabs__sub" }, sub)] : []));
+      this.#head.dataset.sig = sig;
+    }
+    this.#head.querySelector(".nx-tabs__toggle")?.setAttribute("aria-expanded", String(!folded));
+    if (this.#head.parentNode !== this) this.append(this.#head);
+  }
+
+  /** Una pestaña bloqueada elegida: su motivo («Disponible cuando…») en lugar del panel. */
+  #paintLock(items: TabItem[], active: string | null, folded: boolean): void {
+    const i = items.findIndex((t) => t.value === active);
+    const why = i >= 0 ? lockOf(items[i]) : null;
+    if (why === null) return void this.#lock?.remove();
+    this.#lock ??= h("div", { class: "nx-tabs__locked", role: "tabpanel", id: `${this.#uid}-lock`, tabindex: 0 });
+    this.#lock.setAttribute("aria-labelledby", `${this.#uid}-t${i}`);
+    const text = why || this.#labels.locked;
+    if (this.#lock.textContent !== text) this.#lock.replaceChildren(glyph(G.lock), h("p", null, text));
+    this.#lock.hidden = folded;
+    if (this.#lock.parentNode !== this) this.append(this.#lock);
   }
 
   /** Tab sigue el orden en que se ve (la lista primero) cuando el navegador no lo hace solo: sin

@@ -26,7 +26,7 @@ import type { HistoryVariant } from "../components/history/types";
 import type { NxFields } from "../components/fields/fields";
 import type { FieldItem, FieldsActionDetail, FieldsLabels, FieldsVariant } from "../components/fields/types";
 import type { NxTabs } from "../components/tabs/tabs";
-import type { TabItem, TabsChangeDetail, TabsLabels } from "../components/tabs/types";
+import type { TabItem, TabsChangeDetail, TabsLabels, TabsToggleDetail } from "../components/tabs/types";
 import type { NxBreadcrumb } from "../components/breadcrumb/breadcrumb";
 import type { NxPageHeader } from "../components/page-header/page-header";
 import type { BreadcrumbExpandDetail, BreadcrumbItem, BreadcrumbLabels, BreadcrumbNavigateDetail } from "../components/breadcrumb/types";
@@ -530,6 +530,12 @@ declare module "solid-js" {
       locked: boolean;
       "no-footer": boolean;
       "no-group": boolean;
+      /** `<nx-causes>`: sin el conmutador árbol / espina. */
+      "fixed-view": boolean;
+      /** `<nx-causes>`: «Descartar» sin motivo («No aplica»). */
+      "optional-reason": boolean;
+      /** `<nx-tabs>`: la línea de estado también en la tira horizontal. */
+      "show-status": boolean;
       "client-only": boolean;
       loading: boolean;
       /** `<nx-tasks voice>`: el botón de dictado. */
@@ -685,6 +691,7 @@ declare module "solid-js" {
       "nx-notice-action": CustomEvent<NoticeActionDetail>;
       "nx-fields-action": CustomEvent<FieldsActionDetail>;
       "nx-tabs-change": CustomEvent<TabsChangeDetail>;
+      "nx-tabs-toggle": CustomEvent<TabsToggleDetail>;
       "nx-breadcrumb-navigate": CustomEvent<BreadcrumbNavigateDetail>;
       "nx-breadcrumb-expand": CustomEvent<BreadcrumbExpandDetail>;
       "nx-grid-selection": CustomEvent<{ ids: string[]; count: number }>;

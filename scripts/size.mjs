@@ -90,6 +90,7 @@ const BUDGET = [
   ["dist/password.js", 6.5 * 1024, "password + núcleo (ESM; con la lista de las más usadas)"],
   ["dist/entries.js", 6.5 * 1024, "entries + núcleo (ESM; el panel, nx-dialog y nx-form, con import())"],
   ["dist/documents.js", 8.5 * 1024, "documents + núcleo (ESM; nx-dialog y nx-handoff con import())"],
+  ["dist/uploads.js", 6.5 * 1024, "uploads + núcleo (ESM)"],
   ["dist/tabs.js", 2.75 * 1024, "tabs + núcleo (ESM)"],
   ["dist/breadcrumb.js", 4.5 * 1024, "breadcrumb + núcleo (ESM; colapso y «‹ Padre»)"],
   // Importa el chunk del componente (ya cargado en la página): la cifra lo incluye; el menú solo son ~2,1 KB.
@@ -190,6 +191,7 @@ const BUDGET = [
   ["dist/password.css", 1.5 * 1024, "password (CSS)"],
   ["dist/entries.css", 2.5 * 1024, "entries (CSS)"],
   ["dist/documents.css", 3 * 1024, "documents (CSS)"],
+  ["dist/uploads.css", 2 * 1024, "uploads (CSS)"],
   ["dist/tabs.css", 1.5 * 1024, "tabs (CSS) · con el índice vertical"],
   ["dist/breadcrumb.css", 1.5 * 1024, "breadcrumb (CSS)"],
   ["dist/org.css", 4 * 1024, "org (CSS)"],

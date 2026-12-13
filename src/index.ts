@@ -50,6 +50,7 @@ export * from "./components/otp/index";
 export * from "./components/password/index";
 export * from "./components/entries/index";
 export * from "./components/documents/index";
+export * from "./components/uploads/index";
 export * from "./components/tabs/index";
 export * from "./components/breadcrumb/index";
 export * from "./components/org/index";

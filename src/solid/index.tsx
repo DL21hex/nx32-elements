@@ -40,6 +40,7 @@ export * from "./otp";
 export * from "./password";
 export * from "./entries";
 export * from "./documents";
+export * from "./uploads";
 export * from "./kanban";
 export * from "./history";
 export * from "./date-range";

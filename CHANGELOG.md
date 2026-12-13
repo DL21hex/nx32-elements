@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.35.0 — 2026-12-13
+
+- **`<nx-uploads>`: muchos archivos de una vez, cada uno con su resultado.** Se sueltan o se
+  eligen, quedan en una lista y salen de uno en uno o de `concurrency` a la vez (1 a 6). El
+  elemento no sube nada: por cada archivo emite `nx-uploads-file` `{id, file, attempt}`
+  (cancelable) y la app contesta `settle(id, {message, tone, href, hrefLabel} | {error})`. Revisa
+  `accept`, `max-size`, vacíos, repetidos y `max-files` al agregar; «Subir N archivos», «Pausar» /
+  «Continuar», «Reintentar» por fila y para todos, «Vaciar la lista»; `auto` para arrancar al
+  agregar; `nx-uploads-change`, `nx-uploads-done`, `nx-uploads-open`. Solid: `<Uploads>`. BDUI:
+  `Uploads`. Galería: `#/uploads`.
+- Peso: `uploads.js` 6,3 KB, `uploads.css` 1,2 KB (min + gzip).
+
 ## 0.34.0 — 2026-12-13
 
 - **`<nx-causes method="whys">`: los cinco porqués como método propio.** Una sola cadena del

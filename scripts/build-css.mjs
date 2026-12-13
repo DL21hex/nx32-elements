@@ -55,6 +55,7 @@ const entries = {
   "password": "src/components/password/password.css",
   "entries": "src/components/entries/entries.css",
   "documents": "src/components/documents/documents.css",
+  "uploads": "src/components/uploads/uploads.css",
   "tabs": "src/components/tabs/tabs.css",
   "breadcrumb": "src/components/breadcrumb/breadcrumb.css",
   "org": "src/components/org/org.css",

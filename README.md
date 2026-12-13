@@ -64,6 +64,7 @@ página HTML plana, en SolidJS (con SSR) o pintados desde un JSON que manda el b
 | `<nx-password>` + núcleo (ESM) | ≈ 6,4 KB |
 | `<nx-entries>` + núcleo (ESM); el panel (`<nx-dialog>`, `<nx-form>`) se carga al abrirlo | ≈ 6,2 KB |
 | `<nx-documents>` + núcleo (ESM); el panel y `<nx-handoff>` se cargan al abrirlo | ≈ 8,4 KB |
+| `<nx-uploads>` + núcleo (ESM) | ≈ 6,3 KB |
 | `nx32-elements.css` (tokens + todos los componentes) | ≈ 70 KB |
 | `nx32-elements.iife.js` todo-en-uno con íconos | ≈ 407 KB |
 
@@ -1832,6 +1833,52 @@ de 3 · Columnas»), controles de formulario normales y botones Anterior / Sigui
 | Métodos | `load(archivo \| texto)`, `reset()` |
 | Eventos | `nx-import-parsed` `{name, sheet?, sheets?, headers, headerRow, rows}`, `nx-import-mapped` `{mapping, fixed, remembered}`, `nx-import-done` `{rows, skipped, mapping, fixed, headers}`, `nx-import-batch` `{accepted, rejected, offset}`, `nx-import-error` `{code, message, status?}` (`size`, `read`, `empty`, `network`, `refused`) |
 | Funciones | `parseCsv`, `decodeImportBytes`, `detectHeaderRow`, `autoMapColumns`, `validateImportRows`, `normalizeImportValue`, `parseImportNumber`, `parseImportDate`, `importRowsToCsv`…: la misma lógica sin DOM, para un backend en JavaScript |
+
+## `<nx-uploads>`
+
+Muchos archivos de una vez, cada uno con su resultado. Hoy un formulario de archivo toma uno, y
+cargar treinta es abrirlo treinta veces. Aquí se sueltan (o se eligen) todos, quedan en una lista y
+salen de uno en uno o de varios a la vez; cada fila dice lo que contestó el servidor y lo que falló
+se reintenta sin volver a empezar.
+
+```html
+<nx-uploads accept=".txt,text/plain" max-size="5242880" concurrency="2"></nx-uploads>
+<script type="module">
+  const cola = document.querySelector("nx-uploads");
+  cola.addEventListener("nx-uploads-file", async (e) => {
+    e.preventDefault(); // «me encargo»
+    const { id, file, attempt } = e.detail;
+    const r = await fetch("/subir", { method: "POST", body: file, headers: { "Idempotency-Key": `${id}-${attempt}` } });
+    const body = await r.json();
+    cola.settle(id, r.ok ? { message: body.message, href: body.href, hrefLabel: "Ver" } : { error: body.message });
+  });
+</script>
+```
+
+- **Agregar.** Elegidos con la zona o soltados en cualquier parte del componente. Cada archivo se
+  revisa con `accept` (la sintaxis de `<input accept>`, sin importar mayúsculas: `.txt` admite
+  `NOMINA.TXT`), su tamaño (`max-size`, 20 MB) y que no esté vacío: el que no sirve entra a la lista
+  con su motivo y nunca sale. Uno que ya está (mismo nombre, tamaño y fecha) no se repite, y la
+  lista no pasa de `max-files` (200); los dos casos se avisan debajo de la barra.
+- **Subir.** «Subir N archivos» (o `start()`; con `auto`, al agregar) saca hasta `concurrency` a la
+  vez (1 a 6; 1 por defecto). Por cada uno sale `nx-uploads-file` `{id, file, attempt}`,
+  **cancelable**: la app lo cancela, lo envía como quiera y contesta `settle(id, resultado)`. Si
+  nadie lo cancela, la fila dice «Aquí no se pueden subir archivos» y la cola se detiene. Lo que se
+  agrega mientras corre se suma a la cola.
+- **Resultado.** `settle(id, {message?, tone?, href?, hrefLabel?})`: listo, con el mensaje
+  («PORLAMAR: 481 desprendibles nuevos»), el tono (`success`, `neutral` para «Sin cambios»,
+  `warning`) y un enlace. `settle(id, {error})`: la fila falla con ese texto y ofrece «Reintentar»
+  (otro `nx-uploads-file` con el mismo `id` y `attempt` + 1). El enlace emite `nx-uploads-open`
+  `{id, href}`, cancelable (una SPA navega con su router).
+- **Control.** «Pausar» (`pause()`) deja terminar lo que va y no empieza más; «Continuar» sigue.
+  «Reintentar N con error» (`retry()`, o `retry(id)`). `removeFile(id)` y «Vaciar la lista»
+  (`clear()`) nunca quitan lo que está subiendo. `running` dice si la cola corre o hay archivos
+  subiendo (para no dejar cerrar un panel a mitad de camino).
+- **Eventos.** `nx-uploads-change` `{items, summary, running}` con cada cambio; `nx-uploads-done`
+  `{items, summary}` al vaciarse la cola (o al terminar lo que iba tras «Pausar»). `items` (solo
+  lectura) es la lista sin los `File`: `{id, name, size, state, message, tone?, href?, attempts}`.
+- `labels` cambia los textos («Importar {n} TXT»), `locale` el formato de los tamaños y `disabled`
+  apaga la zona y los botones.
 
 ## `<nx-keytips>`
 

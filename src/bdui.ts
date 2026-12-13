@@ -78,6 +78,7 @@ const registry = new Map<string, Entry>(
     Password: "password",
     Entries: "entries",
     Documents: "documents",
+    Uploads: "uploads",
     Tabs: "tabs",
     Breadcrumb: "breadcrumb",
     Org: "org",

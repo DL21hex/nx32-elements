@@ -2149,6 +2149,47 @@ app.post("/encuestas/clima", async (req, res) =&gt; {
           </div>
         </template>
 
+        <!-- ================================================================ Subir varios -->
+        <template id="page-uploads">
+          <p class="eyebrow">Componentes</p>
+          <h1>Subir varios <code class="tag">&lt;nx-uploads&gt;</code></h1>
+          <p class="lead">
+            Muchos archivos de una vez, cada uno con su resultado. Se sueltan o se eligen, quedan en cola y salen de uno en uno
+            o de varios a la vez. Lo que no sirve se queda con su motivo; lo que falla se reintenta sin volver a empezar.
+          </p>
+          <p class="sel-tip">
+            Agrega los archivos de ejemplo o suelta los tuyos y presiona «Subir». El servidor de mentira tarda un poco con cada
+            uno, rechaza el que no trae periodo y contesta «sin cambios» si vuelves a subir el de una finca.
+          </p>
+          <div class="imp-tools">
+            <button type="button" class="btn" id="uploads-samples">Agregar archivos de ejemplo</button>
+            <label>A la vez
+              <select id="uploads-concurrency">
+                <option value="1">De uno en uno</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+              </select>
+            </label>
+          </div>
+          <section class="imp-card" aria-labelledby="uploads-card-title">
+            <h2 class="imp-card__title" id="uploads-card-title">Cargar desprendibles</h2>
+            <nx-uploads id="uploads-demo" accept=".txt,text/plain" max-size="5242880" concurrency="2" locale="es-CO"></nx-uploads>
+          </section>
+          <ol class="stage__log btn-events" id="uploads-log"></ol>
+
+          <h2>Cómo funciona</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Paso</th><th>Qué hace</th></tr></thead>
+              <tbody>
+                <tr><td>Agregar</td><td>Elegidos o soltados sobre el componente. Cada uno se revisa con <code>accept</code> (sin importar mayúsculas: <code>.TXT</code> sirve), su tamaño (<code>max-size</code>) y que no esté vacío; uno que ya estaba (mismo nombre, tamaño y fecha) no se repite y la lista no pasa de <code>max-files</code>.</td></tr>
+                <tr><td>Subir</td><td>Con «Subir N archivos» o <code>start()</code> (o sola con <code>auto</code>), salen hasta <code>concurrency</code> a la vez. Por cada uno, <code>nx-uploads-file {id, file, attempt}</code>: la app lo cancela, lo envía y contesta <code>settle(id, {message, tone, href} | {error})</code>.</td></tr>
+                <tr><td>Resultado</td><td>Cada fila dice lo que contestó el servidor, con su enlace. «Pausar» deja terminar lo que va; «Reintentar» vuelve a la cola lo que falló. Al vaciarse, <code>nx-uploads-done</code> con el resumen.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
         <!-- ================================================================ Importar -->
         <template id="page-import">
           <p class="eyebrow">Componentes</p>

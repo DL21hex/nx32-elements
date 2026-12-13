@@ -68,6 +68,7 @@ import "./pages/handoff.css";
 import { mountGuardDemo } from "./demo-guard";
 import "./pages/guard.css";
 import { mountImportDemo } from "./demo-import";
+import { mountUploadsDemo } from "./demo-uploads";
 import "./pages/import.css";
 import { mountFormDemo } from "./demo-form";
 import "./pages/form.css";
@@ -202,6 +203,7 @@ const NAV: MenuItem[] = [
       { id: "capture", label: "Captura", href: "#/capture", icon: "receipt" },
       { id: "paste-fill", label: "Pegar y llenar", href: "#/paste-fill", icon: "file-text" },
       { id: "import", label: "Importar", href: "#/import", icon: "upload" },
+      { id: "uploads", label: "Subir varios", href: "#/uploads", icon: "upload" },
       { id: "scan", label: "Escanear", href: "#/scan", icon: "package" },
       { id: "voice", label: "Dictar", href: "#/voice", icon: "mic" },
       { id: "signature", label: "Firma", href: "#/signature", icon: "pen-line" },
@@ -269,6 +271,7 @@ const PAGES: Record<string, { template: string; mount?: (root: HTMLElement) => v
   "#/number": { template: "page-number", mount: mountNumberDemo },
   "#/keytips": { template: "page-keytips", mount: mountKeytipsDemo },
   "#/import": { template: "page-import", mount: mountImportDemo },
+  "#/uploads": { template: "page-uploads", mount: mountUploadsDemo },
   "#/guard": { template: "page-guard", mount: mountGuardDemo },
   "#/handoff": { template: "page-handoff", mount: mountHandoffDemo },
   "#/award": { template: "page-award", mount: mountAwardDemo },

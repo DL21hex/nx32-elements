@@ -146,6 +146,8 @@ import type { NxEntries } from "../components/entries/entries";
 import type { EntriesActionDetail, EntriesEditDetail, EntriesLabels, EntriesOpenDetail, EntriesRemoveDetail, EntriesSaveDetail, EntriesSchema, EntryItem } from "../components/entries/types";
 import type { NxDocuments } from "../components/documents/documents";
 import type { DocumentItem, DocumentsFileDetail, DocumentsLabels, DocumentsOpenDetail, DocumentsUploadDetail } from "../components/documents/types";
+import type { NxUploads } from "../components/uploads/uploads";
+import type { UploadsChangeDetail, UploadsDoneDetail, UploadsFileDetail, UploadsLabels, UploadsOpenDetail } from "../components/uploads/types";
 import type { FieldsPendingDetail } from "../components/fields/types";
 import type { PageHeaderAvatarDetail } from "../components/page-header/types";
 import type { NxSidemenu } from "../components/sidemenu/sidemenu";
@@ -211,7 +213,7 @@ declare module "solid-js" {
       contacts: OrgContact[] | null | undefined;
       metrics: OrgMetric[] | null | undefined;
       errors: Record<string, string> | null | undefined;
-      labels: Partial<SidemenuLabels> | Partial<ButtonLabels> | Partial<SelectLabels> | Partial<AiLabels> | Partial<CaptureLabels> | Partial<GridLabels> | Partial<DialogLabels> | Partial<AgentLabels> | Partial<CommandLabels> | Partial<ExplainLabels> | Partial<InboxLabels> | Partial<SurveyLabels> | Partial<NumberLabels> | Partial<KanbanLabels> | Partial<HistoryLabels> | Partial<DateRangeLabels> | Partial<PasteFillLabels> | Partial<PresenceLabels> | Partial<WhatIfLabels> | Partial<TrendLabels> | Partial<ScanLabels> | Partial<SyncLabels> | Partial<ImportLabels> | Partial<KeytipsLabels> | Partial<GuardLabels> | Partial<HandoffLabels & HandoffPhoneLabels> | Partial<AwardLabels> | Partial<AccountLabels> | Partial<LauncherLabels> | Partial<CardsLabels> | Partial<PrintLabels> | Partial<SignatureLabels> | Partial<PlannerLabels> | Partial<ReviewLabels> | Partial<VoiceLabels> | Partial<ThreadLabels> | Partial<ChecklistLabels> | Partial<RecurrenceLabels> | Partial<JobsLabels> | Partial<FieldsLabels> | Partial<TabsLabels> | Partial<BreadcrumbLabels> | Partial<OrgLabels> | Partial<FieldLabels> | Partial<FormLabels> | Partial<TimelineLabels> | Partial<IntentLabels> | Partial<TrackerLabels> | Partial<StatsLabels> | Partial<BoardLabels> | Partial<BarsLabels> | Partial<HeatmapLabels> | Partial<PartsLabels> | Partial<PhasesLabels> | Partial<FlowLabels> | Partial<LanesLabels> | Partial<AlertsLabels> | Partial<InsightsLabels> | Partial<ActionsLabels> | Partial<PageHeaderLabels> | Partial<TasksLabels> | Partial<OtpLabels> | Partial<PasswordLabels> | Partial<EntriesLabels> | Partial<DocumentsLabels> | Partial<DateLabels> | Partial<CausesLabels> | Partial<EvidenceLabels> | Partial<CoachLabels> | undefined;
+      labels: Partial<SidemenuLabels> | Partial<ButtonLabels> | Partial<SelectLabels> | Partial<AiLabels> | Partial<CaptureLabels> | Partial<GridLabels> | Partial<DialogLabels> | Partial<AgentLabels> | Partial<CommandLabels> | Partial<ExplainLabels> | Partial<InboxLabels> | Partial<SurveyLabels> | Partial<NumberLabels> | Partial<KanbanLabels> | Partial<HistoryLabels> | Partial<DateRangeLabels> | Partial<PasteFillLabels> | Partial<PresenceLabels> | Partial<WhatIfLabels> | Partial<TrendLabels> | Partial<ScanLabels> | Partial<SyncLabels> | Partial<ImportLabels> | Partial<KeytipsLabels> | Partial<GuardLabels> | Partial<HandoffLabels & HandoffPhoneLabels> | Partial<AwardLabels> | Partial<AccountLabels> | Partial<LauncherLabels> | Partial<CardsLabels> | Partial<PrintLabels> | Partial<SignatureLabels> | Partial<PlannerLabels> | Partial<ReviewLabels> | Partial<VoiceLabels> | Partial<ThreadLabels> | Partial<ChecklistLabels> | Partial<RecurrenceLabels> | Partial<JobsLabels> | Partial<FieldsLabels> | Partial<TabsLabels> | Partial<BreadcrumbLabels> | Partial<OrgLabels> | Partial<FieldLabels> | Partial<FormLabels> | Partial<TimelineLabels> | Partial<IntentLabels> | Partial<TrackerLabels> | Partial<StatsLabels> | Partial<BoardLabels> | Partial<BarsLabels> | Partial<HeatmapLabels> | Partial<PartsLabels> | Partial<PhasesLabels> | Partial<FlowLabels> | Partial<LanesLabels> | Partial<AlertsLabels> | Partial<InsightsLabels> | Partial<ActionsLabels> | Partial<PageHeaderLabels> | Partial<TasksLabels> | Partial<OtpLabels> | Partial<PasswordLabels> | Partial<EntriesLabels> | Partial<DocumentsLabels> | Partial<UploadsLabels> | Partial<DateLabels> | Partial<CausesLabels> | Partial<EvidenceLabels> | Partial<CoachLabels> | undefined;
       /** `<nx-doc-capture>` y `<nx-entries>` (el formulario del panel). */
       schema: CaptureSchemaItem[] | EntriesSchema | null | undefined;
       /** `<nx-password>`: lo que no puede llevar. */
@@ -364,6 +366,9 @@ declare module "solid-js" {
       soon: string | undefined;
       "handoff-endpoint": string | undefined;
       order: "none" | undefined;
+      /** `<nx-uploads>`: cuántos archivos caben y cuántos suben a la vez. */
+      "max-files": string | undefined;
+      concurrency: string | undefined;
       debounce: string | undefined;
       /** `<nx-grid timeout>`, `<nx-select source timeout>`, `<nx-import timeout>`: plazo de cada petición, en ms. */
       timeout: string | undefined;
@@ -624,6 +629,10 @@ declare module "solid-js" {
       "nx-documents-open": CustomEvent<DocumentsOpenDetail>;
       "nx-documents-upload": CustomEvent<DocumentsUploadDetail>;
       "nx-documents-file": CustomEvent<DocumentsFileDetail>;
+      "nx-uploads-file": CustomEvent<UploadsFileDetail>;
+      "nx-uploads-change": CustomEvent<UploadsChangeDetail>;
+      "nx-uploads-done": CustomEvent<UploadsDoneDetail>;
+      "nx-uploads-open": CustomEvent<UploadsOpenDetail>;
       "nx-cards-open": CustomEvent<CardsOpenDetail>;
       "nx-cards-action": CustomEvent<CardsActionDetail>;
       "nx-cards-level": CustomEvent<{ level: CardsLevel }>;
@@ -778,6 +787,7 @@ declare module "solid-js" {
       "nx-password": HTMLAttributes<NxPassword> & { label?: string; placeholder?: string };
       "nx-entries": HTMLAttributes<NxEntries> & { heading?: string };
       "nx-documents": HTMLAttributes<NxDocuments>;
+      "nx-uploads": HTMLAttributes<NxUploads>;
       "nx-cards": HTMLAttributes<NxCards>;
       "nx-handoff": HTMLAttributes<NxHandoff> & { endpoint?: string; for?: string };
       "nx-guard": HTMLAttributes<NxGuard> & { endpoint?: string };

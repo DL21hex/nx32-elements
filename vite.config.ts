@@ -103,6 +103,7 @@ export default defineConfig(({ command, mode }) => {
           "password": "src/components/password/index.ts",
           "entries": "src/components/entries/index.ts",
           "documents": "src/components/documents/index.ts",
+          "uploads": "src/components/uploads/index.ts",
           "tabs": "src/components/tabs/index.ts",
           "breadcrumb": "src/components/breadcrumb/index.ts",
           "org": "src/components/org/index.ts",

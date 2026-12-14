@@ -373,3 +373,58 @@ describe("dos mapas en la misma página", () => {
     expect(coachBodies[1]).toEqual({ url: "/api/coach-6m", body: expect.objectContaining({ method: "categories", focus: expect.objectContaining({ answer: "Respuesta de la espina" }) }) });
   });
 });
+
+describe("no-evidence (0.36.0)", () => {
+  const DATA: CausesData = {
+    problem: { title: "Se aprobó un pago sin firma" },
+    categories: [{ id: "met", label: "Método" }],
+    nodes: [
+      { id: "1", category: "met", question: "¿Por qué?", answer: "No se revisó la firma", evidence: 2 },
+      { id: "2", parent: "1", category: "met", question: "¿Por qué?", answer: "El formato no la pide" },
+      { id: "3", parent: "2", category: "met", question: "¿Por qué?", answer: "Nadie actualizó el formato", root: true },
+    ],
+  };
+  const counts = (el: Element) => el.querySelector(".nx-causes__counts")!.textContent;
+
+  it("sin el atributo, todo sigue como antes: cifras, «Hipótesis», borde punteado y el botón", async () => {
+    const el = mount("", DATA);
+    await tick();
+    expect(counts(el)).toBe("3 porqués · 1 con evidencia · 2 hipótesis · 1 causa raíz");
+    expect(card(el, "n:2").classList.contains("is-hypothesis")).toBe(true);
+    expect(card(el, "n:2").querySelector(".nx-causes__state")!.textContent).toBe("Hipótesis");
+    el.select("2");
+    await tick();
+    expect(btn(card(el, "n:2"), "evidence")).not.toBeNull();
+  });
+
+  it("con él: ni cifras de evidencia, ni «Hipótesis» / «N evidencias», ni borde punteado, ni el botón", async () => {
+    const el = mount("no-evidence", DATA);
+    await tick();
+    expect(el.noEvidence).toBe(true);
+    expect(counts(el)).toBe("3 porqués · 1 causa raíz");
+    expect(el.querySelectorAll(".is-hypothesis")).toHaveLength(0);
+    expect(card(el, "n:1").querySelector(".nx-causes__state")!.textContent).toBe("");
+    expect(card(el, "n:2").querySelector(".nx-causes__state")!.textContent).toBe("");
+    // La causa raíz sí se sigue diciendo.
+    expect(card(el, "n:3").querySelector(".nx-causes__state")!.textContent).toBe("Causa raíz");
+    el.select("2");
+    await tick();
+    expect(btn(card(el, "n:2"), "evidence")).toBeNull();
+    expect(btn(card(el, "n:2"), "next")).not.toBeNull();
+    expect(btn(card(el, "n:2"), "edit")).not.toBeNull();
+  });
+
+  it("también en los 5 porqués, y se puede encender y apagar en vivo", async () => {
+    const el = mount("method=\"whys\" no-evidence", { problem: { title: "P" }, categories: [], nodes: [{ id: "1", question: "¿Por qué?", answer: "a" }] });
+    await tick();
+    expect(counts(el)).toBe("1 porqué · 0 causas raíz");
+    expect(el.querySelectorAll(".is-hypothesis")).toHaveLength(0);
+    el.noEvidence = false;
+    await tick();
+    expect(counts(el)).toBe("1 porqué · 0 con evidencia · 1 hipótesis · 0 causas raíz");
+    expect(card(el, "n:1").classList.contains("is-hypothesis")).toBe(true);
+    el.noEvidence = true;
+    await tick();
+    expect(el.querySelectorAll(".is-hypothesis")).toHaveLength(0);
+  });
+});

@@ -539,6 +539,8 @@ declare module "solid-js" {
       "fixed-view": boolean;
       /** `<nx-causes>`: «Descartar» sin motivo («No aplica»). */
       "optional-reason": boolean;
+      /** `<nx-causes>`: sin nada de evidencia (estado, borde punteado, botón y cifras). */
+      "no-evidence": boolean;
       /** `<nx-tabs>`: la línea de estado también en la tira horizontal. */
       "show-status": boolean;
       "client-only": boolean;

@@ -6,7 +6,8 @@
  * esquema vertical por categoría: es el mismo DOM, y el CSS deja de ubicar las tarjetas.
  *
  * Cada nodo es una tarjeta con la pregunta, la respuesta y su estado («Causa raíz», «N evidencias» o
- * «Hipótesis»). El árbol es un `role="tree"` con foco itinerante; el nodo enfocado enseña sus
+ * «Hipótesis»; con `no-evidence`, nada de evidencia: ni el estado, ni el borde punteado, ni el
+ * botón, ni las cifras de la cabecera). El árbol es un `role="tree"` con foco itinerante; el nodo enfocado enseña sus
  * acciones. «Siguiente porqué» abre una tarjeta borrador hija con la pregunta propuesta
  * (`nextQuestion`), arrastrar un nodo sobre otro lo vuelve su hijo y sobre una categoría, primer
  * porqué de ella (nunca sobre algo que cuelga de él: `canMove`).
@@ -145,7 +146,7 @@ const short = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 const edge = (p: number, lo: number, hi: number, zone = 48, max = 16) => (hi <= lo ? 0 : p < lo + zone ? -Math.ceil(((lo + zone - p) / zone) * max) : p > hi - zone ? Math.ceil(((p - (hi - zone)) / zone) * max) : 0);
 
 export class NxCauses extends Base {
-  static observedAttributes = ["causes", "endpoint", "method", "view", "fixed-view", "optional-reason", "readonly", "disabled", "max-depth", "locale", "labels"];
+  static observedAttributes = ["causes", "endpoint", "method", "view", "fixed-view", "optional-reason", "no-evidence", "readonly", "disabled", "max-depth", "locale", "labels"];
   static {
     attrProps(this, ["endpoint", "locale"]);
   }
@@ -223,6 +224,14 @@ export class NxCauses extends Base {
   }
   set optionalReason(v: boolean) {
     this.toggleAttribute("optional-reason", !!v);
+  }
+  /** Sin evidencia (un análisis que no la pide): ni «N evidencias» / «Hipótesis» en las tarjetas,
+   *  ni su borde punteado, ni el botón «Evidencia», ni esas cifras en la cabecera. */
+  get noEvidence(): boolean {
+    return boolAttr(this, "no-evidence");
+  }
+  set noEvidence(v: boolean) {
+    this.toggleAttribute("no-evidence", !!v);
   }
   get #whys(): boolean {
     return this.method === "whys";
@@ -619,7 +628,8 @@ export class NxCauses extends Base {
     const L = this.#labels;
     const data = this.#data;
     const c = causeCounts(data);
-    const parts = [c.whys === 1 ? L.whyOne : fill(L.whyMany, { n: c.whys }), fill(L.withEvidence, { n: c.withEvidence }), c.hypotheses === 1 ? L.hypothesisOne : fill(L.hypothesisMany, { n: c.hypotheses }), c.roots === 1 ? L.rootOne : fill(L.rootMany, { n: c.roots })];
+    const evidence = this.noEvidence ? [] : [fill(L.withEvidence, { n: c.withEvidence }), c.hypotheses === 1 ? L.hypothesisOne : fill(L.hypothesisMany, { n: c.hypotheses })];
+    const parts = [c.whys === 1 ? L.whyOne : fill(L.whyMany, { n: c.whys }), ...evidence, c.roots === 1 ? L.rootOne : fill(L.rootMany, { n: c.roots })];
     this.#counts.textContent = parts.join(" · ");
     const whys = this.#whys;
     const view = whys ? "tree" : this.view;
@@ -788,6 +798,7 @@ export class NxCauses extends Base {
     const active = this.#active === key;
     const temp = this.#isTemp(node.id);
     const ev = node.evidence ?? 0;
+    const evidence = !this.noEvidence;
     const li = h("li", {
       role: "treeitem",
       class: `nx-causes__item${this.#chain.has(key.slice(2)) ? " is-chain" : ""}`,
@@ -802,7 +813,7 @@ export class NxCauses extends Base {
       "aria-busy": temp ? "true" : null,
       tabindex: this.#tabKey === key ? 0 : -1,
     });
-    const cls = ["nx-causes__card", node.root ? "is-root" : "", ev ? "" : "is-hypothesis", active ? "is-active" : "", temp ? "is-busy" : ""].filter(Boolean).join(" ");
+    const cls = ["nx-causes__card", node.root ? "is-root" : "", ev || !evidence ? "" : "is-hypothesis", active ? "is-active" : "", temp ? "is-busy" : ""].filter(Boolean).join(" ");
     const card = h("div", { class: cls, "data-key": key });
     this.#place(card, lay?.boxes.get(key));
     if (this.#edit?.key === key && !this.readonly && !this.disabled) {
@@ -812,7 +823,7 @@ export class NxCauses extends Base {
     } else {
       const state = h("p", { class: "nx-causes__state", id: `${id}-s` });
       if (node.root) state.append(h("span", { class: "nx-causes__tag is-root" }, glyph(G.root), L.isRoot));
-      state.append(h("span", { class: `nx-causes__tag${ev ? " is-ev" : ""}` }, ev ? (ev === 1 ? L.evidenceOne : fill(L.evidenceMany, { n: ev })) : L.hypothesis));
+      if (evidence) state.append(h("span", { class: `nx-causes__tag${ev ? " is-ev" : ""}` }, ev ? (ev === 1 ? L.evidenceOne : fill(L.evidenceMany, { n: ev })) : L.hypothesis));
       if (temp) state.append(h("span", { class: "nx-causes__tag is-saving" }, L.saving));
       // En varias categorías: dónde más está (es el mismo porqué; editarlo aquí lo cambia allá).
       const also = (this.#idx.cats.get(node.id) ?? []).filter((c) => c && c !== cat).map((c) => this.#category(c)?.label ?? c);
@@ -844,7 +855,7 @@ export class NxCauses extends Base {
     const leaf = isCauseLeaf(this.#idx, node.id);
     // En los 5 porqués, «Siguiente porqué» solo en el último: la cadena es una sola.
     if (!this.readonly && (leaf || !this.#whys)) bar.append(this.#btn("next", L.next, G.next, { disabled: causeDepth(this.#idx, node.id, cat) >= this.maxDepth }));
-    bar.append(this.#btn("evidence", L.evidence, G.clip));
+    if (!this.noEvidence) bar.append(this.#btn("evidence", L.evidence, G.clip));
     if (!this.readonly && leaf) bar.append(this.#btn("root", L.root, G.root, { "aria-pressed": String(!!node.root) }));
     if (!this.readonly) bar.append(this.#btn("edit", L.edit, G.edit), this.#btn("remove", L.remove, G.trash, { class: "nx-causes__btn is-danger" }));
     return bar;

@@ -83,6 +83,10 @@ estaba, el mensaje queda junto al nodo («No se guardó: …») y sale `nx-cause
 - `draftChild(id, question?)` hace lo mismo desde código (lo usa `<nx-coach>`): con el `id` de un
   nodo, un hijo; con el de una categoría, un primer porqué. `false` si no se puede (solo lectura,
   la rama llegó a `max-depth`, no existe, categoría descartada).
+- `no-evidence` apaga todo lo de evidencia: el estado «N evidencias» / «Hipótesis» de cada tarjeta,
+  su borde punteado, el botón «Evidencia» (y por tanto `nx-causes-evidence`) y esas dos cifras de
+  la cabecera. `evidence` en los nodos se ignora al pintar (se conserva en los datos). La página no
+  pinta `<nx-evidence for>`; si hay `<nx-coach>`, su servidor no debería pedir evidencia.
 - Una categoría sin ramas muestra «Abrir rama» y «Descartar» (pide el motivo; con
   `optional-reason`, opcional); una con ramas, «Otro porqué»; una descartada, su motivo (o «No
   aplica») y «Volver a considerar».
@@ -126,4 +130,4 @@ DOM. `--nx-causes-height` (640 px) es el alto máximo del lienzo.
 ## BDUI
 
 `Causes: "causes"` en `src/bdui.ts`. Props: `causes`, `endpoint`, `method`, `view`, `fixedView`,
-`optionalReason`, `readonly`, `disabled`, `maxDepth`, `locale`, `labels`.
+`optionalReason`, `noEvidence`, `readonly`, `disabled`, `maxDepth`, `locale`, `labels`.

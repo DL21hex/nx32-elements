@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.36.0 — 2026-12-14
+
+- **`<nx-causes no-evidence>`: un análisis que no pide evidencia.** Apaga todo lo de evidencia
+  del mapa: el estado «N evidencias» / «Hipótesis» de cada tarjeta, el borde punteado de la
+  hipótesis, el botón «Evidencia» del porqué enfocado (y con él `nx-causes-evidence`) y «con
+  evidencia · hipótesis» en la cabecera, que queda en «3 porqués · 1 causa raíz». La causa raíz se
+  sigue diciendo; `evidence` en los nodos se conserva en los datos. Sirve en los dos métodos y se
+  puede cambiar en vivo (`noEvidence`). Solid: `noEvidence`. BDUI: `noEvidence`. Galería: el
+  ejemplo de 5 porqués va con él.
+- Peso: `causes.js` 15,43 KB (+0,06), `causes.css` 2,49 KB (min + gzip).
+
 ## 0.35.1 — 2026-12-13
 
 - **`<nx-uploads>` dentro de un `<nx-dialog>`: cerrar con todo cargado ya no pide «Descartar».**

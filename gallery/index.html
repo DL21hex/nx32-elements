@@ -4606,7 +4606,7 @@ import { PasteFill } from "nx32-elements/solid/paste-fill";
 
           <h2>Los 5 porqués (<code>method="whys"</code>)</h2>
           <div class="rca" lang="es-CO">
-            <nx-causes class="rca-card" id="rca-whys" method="whys" max-depth="5" locale="es-CO"></nx-causes>
+            <nx-causes class="rca-card" id="rca-whys" method="whys" max-depth="5" no-evidence locale="es-CO"></nx-causes>
             <div class="rca-side">
               <nx-coach class="rca-card" id="rca-whys-coach" for="rca-whys" endpoint="/demo/causes/coach" locale="es-CO"></nx-coach>
             </div>
@@ -4614,7 +4614,8 @@ import { PasteFill } from "nx32-elements/solid/paste-fill";
           <p class="sel-tip">
             Una sola cadena, sin categorías ni cambio de vista: «Siguiente porqué» en el último, con la pregunta propuesta.
             Es otro mapa en la misma página, con su propio coach: no se cruza con el de arriba. Para dejar el mapa por
-            categorías siempre en la espina: <code>view="fishbone" fixed-view</code>.
+            categorías siempre en la espina: <code>view="fishbone" fixed-view</code>. Este va con <code>no-evidence</code>
+            (un análisis que no la pide): sin «Hipótesis» ni borde punteado, sin el botón «Evidencia» y sin esas cifras arriba.
           </p>
 
           <h2>Cómo funciona</h2>
@@ -4623,7 +4624,7 @@ import { PasteFill } from "nx32-elements/solid/paste-fill";
               <thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
               <tbody>
                 <tr><td>Mapa</td><td>El árbol (el problema a la izquierda, las categorías y los porqués hacia la derecha) o la espina de pescado: los mismos datos, la disposición calculada en el navegador. Más angosto que 640 px, un esquema vertical por categoría.</td></tr>
-                <tr><td>Tarjeta</td><td>La pregunta, la respuesta y su estado: «Causa raíz» (con el camino resaltado), «N evidencias» o «Hipótesis» (borde punteado). Enfocada, la respuesta entera y sus acciones.</td></tr>
+                <tr><td>Tarjeta</td><td>La pregunta, la respuesta y su estado: «Causa raíz» (con el camino resaltado), «N evidencias» o «Hipótesis» (borde punteado; con <code>no-evidence</code>, nada de esto). Enfocada, la respuesta entera y sus acciones.</td></tr>
                 <tr><td>Siguiente porqué</td><td>Una tarjeta borrador hija con la pregunta propuesta («¿Por qué el filtro estaba tapado?»): la respuesta anterior en minúscula y sin el punto final. El primer porqué de una rama usa la pregunta de su categoría.</td></tr>
                 <tr><td>Servidor</td><td>Cada cambio es una operación (<code>add</code>, <code>update</code>, <code>root</code>, <code>move</code>, <code>remove</code>, <code>dismiss</code>, <code>undismiss</code>) que se ve al instante y sale en orden. El servidor contesta el mapa entero; si rechaza, el mapa vuelve atrás.</td></tr>
                 <tr><td>Evidencia</td><td>Archivos, registros enlazados y notas, cada uno con lo que prueba. El componente no sube nada: entrega el archivo en <code>nx-evidence-file</code> y la app lo sube y llama <code>add()</code>. El contador del nodo se actualiza solo.</td></tr>

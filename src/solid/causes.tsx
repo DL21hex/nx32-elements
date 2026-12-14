@@ -20,6 +20,8 @@ export interface CausesProps extends Omit<JSX.HTMLAttributes<NxCauses>, "onChang
   fixedView?: boolean;
   /** «Descartar» una categoría sin escribir el motivo (dice «No aplica»). */
   optionalReason?: boolean;
+  /** Sin evidencia: ni «Evidencia» / «Hipótesis» en las tarjetas, ni su borde, ni el botón, ni esas cifras. */
+  noEvidence?: boolean;
   readonly?: boolean;
   disabled?: boolean;
   /** Cuántos porqués caben en una rama (9). */
@@ -38,7 +40,7 @@ export interface CausesProps extends Omit<JSX.HTMLAttributes<NxCauses>, "onChang
 }
 
 export function Causes(props: CausesProps): JSX.Element {
-  const [local, rest] = splitProps(props, ["causes", "endpoint", "method", "view", "fixedView", "optionalReason", "readonly", "disabled", "maxDepth", "locale", "labels", "onSelect", "onOp", "onChange", "onEvidence", "onError", "onView", "children"]);
+  const [local, rest] = splitProps(props, ["causes", "endpoint", "method", "view", "fixedView", "optionalReason", "noEvidence", "readonly", "disabled", "maxDepth", "locale", "labels", "onSelect", "onOp", "onChange", "onEvidence", "onError", "onView", "children"]);
   return (
     <nx-causes
       {...rest}
@@ -49,6 +51,7 @@ export function Causes(props: CausesProps): JSX.Element {
       attr:view={local.view}
       bool:fixed-view={!!local.fixedView}
       bool:optional-reason={!!local.optionalReason}
+      bool:no-evidence={!!local.noEvidence}
       attr:max-depth={local.maxDepth === undefined ? undefined : String(local.maxDepth)}
       attr:locale={local.locale}
       bool:readonly={!!local.readonly}

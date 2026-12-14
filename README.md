@@ -3739,6 +3739,10 @@ eventos: ninguno conoce los tipos de los otros, y cada uno sirve solo.
 - **`fixed-view`** deja el mapa en la vista de `view` (sin el conmutador: siempre la espina, por
   ejemplo). **`optional-reason`**: descartar una categoría no exige motivo; sin él dice «No aplica»
   y `dismiss` llega con `reason: ""`.
+- **`no-evidence`**: para un análisis que no pide evidencia. Sin «N evidencias» / «Hipótesis» en
+  las tarjetas, sin el borde punteado de la hipótesis, sin el botón «Evidencia» y sin «con
+  evidencia · hipótesis» en la cabecera («3 porqués · 1 causa raíz»). La causa raíz se sigue
+  diciendo. No pinte `<nx-evidence for>` al lado.
 - **Varios mapas en una página** no se cruzan: cada `<nx-evidence for>` y `<nx-coach for>` sigue el
   suyo por `id`.
 
@@ -3755,7 +3759,7 @@ eventos: ninguno conoce los tipos de los otros, y cada uno sirve solo.
 
 | | |
 |---|---|
-| Propiedades / atributos | `causes` (`{problem: {title, detail?}, categories: [{id, label, prompt?, dismissed?: {reason, by?}}], nodes: [{id, parent?, category, question, answer, root?, evidence?, author?}]}`; `category` es un `id` o una lista; con `method="whys"`, sin `categories` ni `category`; el getter devuelve lo que se ve), `endpoint`, `method` (`categories` · `whys`), `view` (`tree` · `fishbone`), `fixed-view`, `optional-reason`, `readonly`, `disabled`, `max-depth` (9), `locale`, `labels` (`CAUSES_LABELS`; `nextQuestion` = «¿Por qué {answer}?») · getter `selected` |
+| Propiedades / atributos | `causes` (`{problem: {title, detail?}, categories: [{id, label, prompt?, dismissed?: {reason, by?}}], nodes: [{id, parent?, category, question, answer, root?, evidence?, author?}]}`; `category` es un `id` o una lista; con `method="whys"`, sin `categories` ni `category`; el getter devuelve lo que se ve), `endpoint`, `method` (`categories` · `whys`), `view` (`tree` · `fishbone`), `fixed-view`, `optional-reason`, `no-evidence`, `readonly`, `disabled`, `max-depth` (9), `locale`, `labels` (`CAUSES_LABELS`; `nextQuestion` = «¿Por qué {answer}?») · getter `selected` |
 | Métodos | `draftChild(id, pregunta?)` → `boolean` (el `id` de un nodo o de una categoría), `select(id \| null)`, `setEvidenceCount(id, n)` |
 | Eventos | `nx-causes-select` `{node \| null, category?}`, `nx-causes-op` `{op}` (cancelable, antes de aplicar y enviar), `nx-causes-change` `{causes}`, `nx-causes-evidence` `{node}`, `nx-causes-error` `{op, message}`, `nx-causes-view` `{view}` |
 | Protocolo | `POST {endpoint}` `{op: "add", parent?, category?, question?, answer}` · `{op: "update", id, question?, answer?, category?}` · `{op: "root", id, root}` · `{op: "move", id, parent, category}` · `{op: "remove", id}` · `{op: "dismiss", category, reason}` (`reason` puede ser `""` con `optional-reason`) · `{op: "undismiss", category}` → `{causes}`; `category` es un `id` o una lista (en `add`, sin ella hereda la del padre; en `whys` no va); un 4xx/5xx o `{error}` revierte |

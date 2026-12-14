@@ -95,7 +95,8 @@ function coachReply(intent: string, f: CoachFocus | null, method = "categories")
   const lower = a.charAt(0).toLowerCase() + a.slice(1);
   const out: unknown[] = [{ id: "q1", kind: "question", text: `¿Qué hizo posible que ${lower}?` }];
   if (f.depth < 5 && !f.root) out.push({ id: "q2", kind: "question", text: `¿Por qué ${lower}?` });
-  if (!f.evidence) out.push({ id: "w1", kind: "warning", text: "Esta respuesta todavía es una hipótesis: ¿qué registro, foto o medición la comprueba?" });
+  // El ejemplo de 5 porqués va con `no-evidence`: ahí no se pide.
+  if (!f.evidence && method !== "whys") out.push({ id: "w1", kind: "warning", text: "Esta respuesta todavía es una hipótesis: ¿qué registro, foto o medición la comprueba?" });
   if (f.root) out.push({ id: "t1", kind: "tip", text: "Si esta es la causa raíz, la acción tiene que poder evitar que vuelva a pasar, no solo arreglar esta vez." });
   else if (f.depth >= 3) out.push({ id: "t2", kind: "tip", text: "Tres o más porqués: mira si ya llegaste a algo que la organización controla." });
   return { suggestions: out };
